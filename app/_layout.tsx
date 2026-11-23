@@ -1,33 +1,51 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider,
+} from "@react-navigation/native";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import "react-native-reanimated";
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from "@/hooks/use-theme";
 
 export const unstable_settings = {
-  anchor: '(tabs)',
+  anchor: "(tabs)",
 };
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const { colors, isDark } = useTheme();
+
+  // El tema de navegación usa la misma paleta que la app (fondo, tarjetas, bordes, acento).
+  const base = isDark ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+      notification: colors.accent,
+    },
+  };
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-       
-        
+    <ThemeProvider value={navTheme}>
+      <Stack
+        screenOptions={{ contentStyle: { backgroundColor: colors.background } }}
+      >
         <Stack.Screen
           name="login-register"
-          options={{ headerShown: false, title: 'Login or Register' }}
+          options={{ headerShown: false, title: "Login or Register" }}
         />
-         
         <Stack.Screen
           name="(tabs)"
-          options={{ headerShown: false, title: 'Tabs' }}
+          options={{ headerShown: false, title: "Tabs" }}
         />
       </Stack>
-      <StatusBar style="auto" />
+      <StatusBar style={isDark ? "light" : "auto"} />
     </ThemeProvider>
   );
 }

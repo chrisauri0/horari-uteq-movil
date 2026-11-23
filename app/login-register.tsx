@@ -1,6 +1,7 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button } from "@/components/ui";
+import { useTheme } from "@/hooks/use-theme";
 import api, { api2 } from "@/services/api";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -21,6 +22,7 @@ import {
 WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen() {
+  const { colors } = useTheme();
   const [user, setUser] = useState<any>(null);
   const router = useRouter();
 
@@ -136,10 +138,13 @@ export default function LoginScreen() {
 
     // Precarga en background sin bloquear navegación
     try {
-      const schedulesRes = await api.get("/scheduler/allschedules");
+      const schedulesRes = await api.get("/scheduler");
+      const rawSchedules = schedulesRes.data;
       await AsyncStorage.setItem(
         "horarios",
-        JSON.stringify(schedulesRes.data.schedules ?? []),
+        JSON.stringify(
+          Array.isArray(rawSchedules) ? rawSchedules : (rawSchedules?.schedules ?? []),
+        ),
       );
       console.log("[BYPASS] Horarios precargados");
     } catch (err) {
@@ -160,50 +165,36 @@ export default function LoginScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <View style={styles.logoContainer}>
-        <Image
-          source={require("@/assets/images/logo-horari-uteq.jpg")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
+      <View style={styles.hero}>
+        <View style={styles.logoRing}>
+          <Image
+            source={require("@/assets/images/logo-horari-uteq.jpg")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </View>
+        <ThemedText type="title" style={styles.title}>
+          Horari UTEQ
+        </ThemedText>
+        <ThemedText style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Consulta horarios, profesores y trámites de la universidad en un solo
+          lugar.
+        </ThemedText>
       </View>
 
-      <View style={styles.contentContainer}>
-        <ThemedText type="title" style={styles.title}>
-          Bienvenido a Horari UTEQ
+      <View style={styles.buttonContainer}>
+        <Button
+          title="Continuar con Google"
+          onPress={() => promptAsync()}
+          variant="primary"
+          size="large"
+          fullWidth
+          loading={!request}
+          style={styles.googleButton}
+        />
+        <ThemedText style={[styles.hint, { color: colors.textMuted }]}>
+          Usa tu cuenta institucional @uteq.edu.mx
         </ThemedText>
-
-        <ThemedText style={styles.subtitle}>
-          Gestiona tus horarios académicos de forma fácil y rápida. Accede con
-          tu cuenta institucional.
-        </ThemedText>
-
-        <View style={styles.buttonContainer}>
-          <Button
-            title="Continuar con Google"
-            onPress={() => promptAsync()}
-            variant="primary"
-            size="large"
-            fullWidth
-            style={styles.googleButton}
-          />
-          {/* <Button
-            title="Continuar con bypass"
-            onPress={() => bypass()}
-            variant="primary"
-            size="large"
-            fullWidth
-            style={styles.bypassButton}
-          />
-
-          <Pressable onPress={bypass} style={styles.bypassFallbackArea}>
-            <ThemedText style={styles.bypassFallbackText}>
-              Si no responde, toca aqui para entrar con bypass
-            </ThemedText>
-          </Pressable> */}
-        </View>
-
-        {!request && <ActivityIndicator size="large" style={styles.loader} />}
       </View>
     </ThemedView>
   );
@@ -213,54 +204,47 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 24,
-    justifyContent: "center",
+    justifyContent: "space-between",
+    paddingTop: 96,
+    paddingBottom: 48,
   },
-  bypassButton: {
-    marginTop: 20,
-  },
-  bypassFallbackArea: {
-    marginTop: 10,
-    paddingVertical: 8,
+  hero: {
     alignItems: "center",
   },
-  bypassFallbackText: {
-    fontSize: 13,
-    opacity: 0.85,
-    textDecorationLine: "underline",
-  },
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: 40,
+  logoRing: {
+    padding: 6,
+    borderRadius: 44,
+    backgroundColor: "rgba(59,130,246,0.12)",
+    marginBottom: 28,
   },
   logo: {
     width: 120,
     height: 120,
-    borderRadius: 40,
-  },
-  contentContainer: {
-    alignItems: "center",
+    borderRadius: 38,
   },
   title: {
-    fontSize: 28,
-    fontWeight: "bold",
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: "800",
     textAlign: "center",
+    letterSpacing: -0.5,
     marginBottom: 12,
   },
   subtitle: {
     fontSize: 16,
     textAlign: "center",
-    opacity: 0.8,
-    marginBottom: 48,
     lineHeight: 24,
+    maxWidth: 320,
   },
   buttonContainer: {
     width: "100%",
-    maxWidth: 320,
+    alignItems: "center",
   },
   googleButton: {
-    marginBottom: 20,
+    marginBottom: 12,
   },
-  loader: {
-    marginTop: 20,
+  hint: {
+    fontSize: 13,
+    textAlign: "center",
   },
 });

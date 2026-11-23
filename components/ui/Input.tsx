@@ -1,12 +1,19 @@
-import React from 'react';
-import { TextInput, Text, View, StyleSheet, TextInputProps, ViewStyle } from 'react-native';
-import { UTEQColors, BorderRadius, Spacing, FontSizes } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
+import { BorderRadius, FontSizes, Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import React, { useState } from "react";
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+  ViewStyle,
+} from "react-native";
 
 export interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
+  hint?: string;
   containerStyle?: ViewStyle;
   inputStyle?: ViewStyle;
 }
@@ -14,58 +21,72 @@ export interface InputProps extends TextInputProps {
 export const Input: React.FC<InputProps> = ({
   label,
   error,
+  hint,
   containerStyle,
   inputStyle,
+  onFocus,
+  onBlur,
   ...textInputProps
 }) => {
-  const colorScheme = useColorScheme() ?? 'light';
-  const colors = Colors[colorScheme];
+  const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
+
+  const borderColor = error
+    ? colors.error
+    : focused
+      ? colors.primary
+      : colors.border;
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label && (
+      {label ? (
         <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
-      )}
+      ) : null}
       <TextInput
+        accessibilityLabel={label}
         style={[
           styles.input,
           {
-            backgroundColor: colors.background,
-            borderColor: error ? UTEQColors.error : colors.border,
+            backgroundColor: colors.surface,
+            borderColor,
+            borderWidth: focused || error ? 2 : 1,
             color: colors.text,
           },
           inputStyle,
         ]}
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={colors.placeholder}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         {...textInputProps}
       />
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error ? (
+        <Text style={[styles.helper, { color: colors.error }]}>{error}</Text>
+      ) : hint ? (
+        <Text style={[styles.helper, { color: colors.textMuted }]}>{hint}</Text>
+      ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: Spacing.md,
-  },
+  container: { marginBottom: Spacing.md },
   label: {
     fontSize: FontSizes.sm,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: Spacing.xs,
-    color: UTEQColors.textPrimary,
   },
   input: {
-    borderWidth: 1,
-    borderColor: UTEQColors.gray300,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
     fontSize: FontSizes.base,
-    minHeight: 44,
+    minHeight: 48,
   },
-  errorText: {
-    fontSize: FontSizes.xs,
-    color: UTEQColors.error,
-    marginTop: Spacing.xs,
-  },
+  helper: { fontSize: FontSizes.xs, marginTop: Spacing.xs },
 });
-

@@ -1,1 +1,5 @@
+allowBuilds:
+  dtrace-provider: true
+  protobufjs: true
+  unrs-resolver: true
 nodeLinker: hoisted

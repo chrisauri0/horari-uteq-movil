@@ -1,12 +1,16 @@
+import type { ThemeColors } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 import { DEV_CONFIG } from "@/constants/devConfig";
 import { scheduleClassNotifications } from "@/utils/scheduleNotifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Picker } from "@react-native-picker/picker";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
+  Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -14,7 +18,14 @@ import {
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Card, ScheduleTable } from "@/components/ui";
+import {
+  Card,
+  ScheduleTable,
+  SegmentedControl,
+  TodayList,
+} from "@/components/ui";
+import { toTitleCase } from "@/components/ui/scheduleUtils";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import api from "@/services/api";
 
 import {
@@ -53,12 +64,14 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [horarios, setHorarios] = useState<any[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<string>("");
-  const colorScheme = useColorScheme() ?? "light";
-  const colors = Colors[colorScheme];
-  const pickerTextColor =
-    colorScheme === "dark" ? UTEQColors.gray100 : UTEQColors.textPrimary;
-  const pickerBackgroundColor =
-    colorScheme === "dark" ? UTEQColors.gray800 : UTEQColors.white;
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [mode, setMode] = useState<"hoy" | "semana">("hoy");
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const pickerTextColor = colors.text;
+  const pickerBackgroundColor = colors.surface;
 
   useEffect(() => {
     const registerBgTask = async () => {
@@ -97,94 +110,126 @@ export default function HomeScreen() {
     registerBgTask();
   }, []);
 
-  useEffect(() => {
-    const fetchUserAndHorarios = async () => {
-      console.log("Fetching user from AsyncStorage...");
+  const loadData = useCallback(async () => {
+    try {
+      setError(null);
       const storedUser = await AsyncStorage.getItem("user");
-      const storedHorarios = await AsyncStorage.getItem("horarios");
       const storedProfesores = await AsyncStorage.getItem("profesores");
 
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
-        console.log("User set in state:", JSON.parse(storedUser));
-      } else {
-        console.log("No user found in AsyncStorage.");
-        // router.push("/login-register");
-      }
+      if (storedUser) setUser(JSON.parse(storedUser));
+
+      // Muestra primero lo guardado para que la app no se sienta vacía sin conexión.
+      const cached = await AsyncStorage.getItem("horarios");
+      if (cached) setHorarios(JSON.parse(cached));
 
       const schedulesRes = await api.get("/scheduler");
-      await AsyncStorage.setItem(
-        "horarios",
-        JSON.stringify(schedulesRes.data.schedules),
-      );
-
-      const parsed = schedulesRes.data.schedules;
+      // El backend devuelve un arreglo de filas { id, nombregrupo, data }.
+      const raw = schedulesRes.data;
+      const parsed = Array.isArray(raw) ? raw : (raw?.schedules ?? []);
+      await AsyncStorage.setItem("horarios", JSON.stringify(parsed));
       setHorarios(parsed);
 
-      // ⬅️ PROGRAMAR NOTIFICACIONES
       await scheduleClassNotifications(parsed);
 
-      if (storedProfesores) {
-        console.log("Profesores found in AsyncStorage.");
-        console.log(JSON.parse(storedProfesores));
-      } else {
-        console.log("No profesores found in AsyncStorage.");
+      if (!storedProfesores) {
         const profesoresRes = await api.get("/profesores/movil");
         await AsyncStorage.setItem(
           "profesores",
           JSON.stringify(profesoresRes.data),
         );
-        console.log("Profesores fetched from API and stored in AsyncStorage.");
       }
-
+    } catch (err) {
+      console.log("Error cargando horarios:", err);
+      setError("No pudimos actualizar tus horarios. Revisa tu conexión.");
+    } finally {
       setLoading(false);
-      console.log("Loading state set to false");
-    };
-
-    fetchUserAndHorarios();
+      setRefreshing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadData();
+    // Recuerda el último grupo elegido para no seleccionarlo cada vez.
+    AsyncStorage.getItem("selectedGroup").then((g) => {
+      if (g) setSelectedGroup(g);
+    });
+    AsyncStorage.getItem("scheduleMode").then((m) => {
+      if (m === "hoy" || m === "semana") setMode(m);
+    });
+  }, [loadData]);
+
+  const handleMode = (m: "hoy" | "semana") => {
+    setMode(m);
+    AsyncStorage.setItem("scheduleMode", m).catch(() => {});
+  };
+
+  const handleSelectGroup = (id: string) => {
+    setSelectedGroup(id);
+    AsyncStorage.setItem("selectedGroup", id).catch(() => {});
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadData();
+  };
 
   if (loading) {
     return (
       <ThemedView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={UTEQColors.bluePrimary} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <ThemedText style={styles.loadingText}>Cargando...</ThemedText>
       </ThemedView>
     );
   }
 
   const selectedHorario = horarios.find((h) => h.id === selectedGroup);
+  const rawName =
+    user?.full_name || user?.fullName || user?.email || "Estudiante";
+  const displayName = rawName.includes("@") ? rawName : toTitleCase(rawName);
 
   return (
     <ThemedView style={styles.container}>
-      {/* Header con diseño mejorado */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <View>
-            <ThemedText style={styles.welcomeLabel}>Bienvenido,</ThemedText>
-            <ThemedText style={styles.userName} numberOfLines={1}>
-              {user?.full_name || user?.fullName || user?.email || "Estudiante"}
-            </ThemedText>
-          </View>
-        </View>
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
+        <ThemedText style={styles.welcomeLabel}>Bienvenido,</ThemedText>
+        <ThemedText style={styles.userName} numberOfLines={2}>
+          {displayName}
+        </ThemedText>
       </View>
 
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
-        {/* Card de selección de grupo */}
-        <View style={styles.sectionContainer}>
-          <ThemedText type="subtitle" style={styles.sectionTitle}>
-            Tu Grupo
-          </ThemedText>
-          <Card variant="elevated" style={styles.pickerCard}>
+        {error ? (
+          <Pressable
+            onPress={onRefresh}
+            accessibilityRole="button"
+            accessibilityLabel="Reintentar"
+            style={[styles.errorBanner, styles.padded]}
+          >
+            <ThemedText style={styles.errorText}>{error}</ThemedText>
+            <ThemedText style={styles.errorAction}>Reintentar</ThemedText>
+          </Pressable>
+        ) : null}
+
+        {/* Selección de grupo */}
+        <View style={[styles.padded, styles.section]}>
+          <ThemedText style={styles.label}>Tu grupo</ThemedText>
+          <Card variant="outlined" padding="none" style={styles.pickerCard}>
             <View style={styles.pickerWrapper}>
               <Picker
                 selectedValue={selectedGroup}
                 onValueChange={(itemValue: string) =>
-                  setSelectedGroup(itemValue)
+                  handleSelectGroup(itemValue)
                 }
                 style={[
                   styles.picker,
@@ -197,20 +242,20 @@ export default function HomeScreen() {
                   color: pickerTextColor,
                   fontSize: FontSizes.base,
                 }}
-                dropdownIconColor={UTEQColors.bluePrimary}
+                dropdownIconColor={colors.primary}
                 mode="dropdown"
               >
                 <Picker.Item
                   label="Selecciona un grupo..."
                   value=""
-                  color={UTEQColors.textSecondary}
+                  color={colors.textSecondary}
                 />
                 {horarios.map((horario) => (
                   <Picker.Item
                     key={horario.id}
                     label={horario.nombregrupo}
                     value={horario.id}
-                    color={UTEQColors.textPrimary}
+                    color={colors.text}
                   />
                 ))}
               </Picker>
@@ -218,173 +263,149 @@ export default function HomeScreen() {
           </Card>
         </View>
 
-        {/* Horario del grupo seleccionado */}
         {selectedGroup && selectedHorario ? (
-          <View style={styles.sectionContainer}>
-            <ThemedText type="subtitle" style={styles.sectionTitle}>
-              Horario de Clases
-            </ThemedText>
-            <Card variant="elevated" style={styles.scheduleCard}>
-              <View style={styles.scheduleHeader}>
-                <ThemedText style={styles.scheduleTitle}>
-                  {selectedHorario.nombregrupo}
-                </ThemedText>
-                <View style={styles.badge}>
-                  <ThemedText style={styles.badgeText}>Activo</ThemedText>
-                </View>
-              </View>
-              <ScheduleTable data={selectedHorario.data || []} />
-            </Card>
-          </View>
-        ) : (
-          !selectedGroup && (
-            <View style={styles.emptyStateContainer}>
-              <Card variant="outlined" style={styles.emptyCard}>
-                <ThemedText style={styles.emptyText}>
-                  👈 Selecciona un grupo arriba para visualizar tu horario de
-                  clases.
-                </ThemedText>
-              </Card>
+          <>
+            <View style={[styles.padded, styles.section]}>
+              <SegmentedControl
+                options={[
+                  { key: "hoy", label: "Hoy" },
+                  { key: "semana", label: "Semana" },
+                ]}
+                value={mode}
+                onChange={handleMode}
+              />
             </View>
-          )
+
+            {mode === "hoy" ? (
+              <View style={styles.padded}>
+                <TodayList data={selectedHorario.data || []} />
+              </View>
+            ) : (
+              // Semana: ocupa todo el ancho de la pantalla, sin card.
+              <ScheduleTable data={selectedHorario.data || []} flat />
+            )}
+          </>
+        ) : (
+          <View style={[styles.padded, styles.section]}>
+            <View style={styles.emptyCard}>
+              <ThemedText style={styles.emptyText}>
+                Elige tu grupo para ver tus clases de hoy y de la semana.
+              </ThemedText>
+            </View>
+          </View>
         )}
       </ScrollView>
     </ThemedView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: UTEQColors.gray50,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: UTEQColors.white,
-  },
-  loadingText: {
-    marginTop: Spacing.md,
-    fontSize: FontSizes.base,
-    color: UTEQColors.textSecondary,
-  },
-  header: {
-    backgroundColor: UTEQColors.bluePrimary,
-    paddingTop: Spacing.xl + 24, // Status bar padding
-    paddingBottom: Spacing.xl + 10,
-    paddingHorizontal: Spacing.lg,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 4,
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
     },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-    zIndex: 10,
-  },
-  headerContent: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  welcomeLabel: {
-    fontSize: FontSizes.sm,
-    color: "rgba(255, 255, 255, 0.9)",
-    marginBottom: 4,
-    fontWeight: "500",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  userName: {
-    fontSize: 26,
-    color: UTEQColors.white,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-  },
-  scrollView: {
-    flex: 1,
-    marginTop: -20, // Pull up content to overlap header slightly if desired, or just 0
-  },
-  scrollContent: {
-    padding: Spacing.lg,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
-  sectionContainer: {
-    marginBottom: Spacing.xl,
-  },
-  sectionTitle: {
-    fontSize: FontSizes.lg,
-    fontWeight: "700",
-    color: UTEQColors.textPrimary,
-    marginBottom: Spacing.sm,
-    marginLeft: Spacing.xs,
-  },
-  pickerCard: {
-    padding: 0, // Remove default padding to let picker fill
-    borderRadius: BorderRadius.lg,
-    overflow: Platform.OS === "ios" ? "visible" : "hidden",
-    backgroundColor: UTEQColors.white,
-  },
-  pickerWrapper: {
-    paddingHorizontal: Spacing.xs,
-    backgroundColor: UTEQColors.white,
-    minHeight: Platform.OS === "ios" ? 160 : 56,
-    justifyContent: "center",
-  },
-  picker: {
-    height: Platform.OS === "ios" ? 160 : 56,
-  },
-  scheduleCard: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    backgroundColor: UTEQColors.white,
-  },
-  scheduleHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: UTEQColors.gray200,
-  },
-  scheduleTitle: {
-    fontSize: FontSizes.xl,
-    fontWeight: "700",
-    color: UTEQColors.bluePrimary,
-  },
-  badge: {
-    backgroundColor: UTEQColors.blueLight,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
-    fontSize: FontSizes.xs,
-    color: UTEQColors.bluePrimary,
-    fontWeight: "700",
-  },
-  emptyStateContainer: {
-    marginTop: Spacing.xl,
-  },
-  emptyCard: {
-    padding: Spacing.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "transparent",
-    borderWidth: 2,
-    borderColor: UTEQColors.gray300,
-    borderStyle: "dashed",
-  },
-  emptyText: {
-    fontSize: FontSizes.base,
-    color: UTEQColors.textSecondary,
-    textAlign: "center",
-    lineHeight: 24,
-  },
-});
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+    },
+    loadingText: {
+      marginTop: Spacing.md,
+      fontSize: FontSizes.base,
+      color: colors.textSecondary,
+    },
+    header: {
+      backgroundColor: colors.headerBg,
+      paddingBottom: Spacing.lg,
+      paddingHorizontal: Spacing.lg,
+      borderBottomLeftRadius: 28,
+      borderBottomRightRadius: 28,
+    },
+    welcomeLabel: {
+      fontSize: FontSizes.xs,
+      color: "rgba(255, 255, 255, 0.8)",
+      marginBottom: 2,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 1.2,
+    },
+    userName: {
+      fontSize: 24,
+      lineHeight: 30,
+      color: "#FFFFFF",
+      fontWeight: "800",
+      letterSpacing: -0.3,
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingTop: Spacing.lg,
+      paddingBottom: Spacing.xl,
+    },
+    padded: {
+      paddingHorizontal: Spacing.lg,
+    },
+    section: {
+      marginBottom: Spacing.md,
+    },
+    label: {
+      fontSize: FontSizes.sm,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      marginBottom: Spacing.xs + 2,
+      marginLeft: 2,
+    },
+    pickerCard: {
+      borderRadius: BorderRadius.lg,
+      overflow: Platform.OS === "ios" ? "visible" : "hidden",
+    },
+    pickerWrapper: {
+      paddingHorizontal: Spacing.xs,
+      minHeight: Platform.OS === "ios" ? 160 : 52,
+      justifyContent: "center",
+    },
+    picker: {
+      height: Platform.OS === "ios" ? 160 : 52,
+    },
+    errorBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: Spacing.sm,
+      backgroundColor: colors.warningSoft,
+      borderColor: colors.warning,
+      borderWidth: 1,
+      borderRadius: BorderRadius.lg,
+      paddingVertical: Spacing.sm + 2,
+      marginHorizontal: Spacing.lg,
+      marginBottom: Spacing.lg,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: FontSizes.sm,
+      color: colors.text,
+    },
+    errorAction: {
+      fontSize: FontSizes.sm,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    emptyCard: {
+      padding: Spacing.xl,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+      borderColor: colors.border,
+      borderStyle: "dashed",
+      borderRadius: BorderRadius.xl,
+    },
+    emptyText: {
+      fontSize: FontSizes.base,
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: 24,
+    },
+  });

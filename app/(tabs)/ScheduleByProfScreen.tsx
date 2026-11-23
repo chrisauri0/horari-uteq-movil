@@ -1,3 +1,5 @@
+import type { ThemeColors } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button, Card, Input, ScheduleTable } from "@/components/ui";
@@ -11,7 +13,7 @@ import {
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Picker } from "@react-native-picker/picker";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -61,8 +63,8 @@ export default function ScheduleByProfScreen() {
   const [selectedDay, setSelectedDay] = useState("");
   const [selectedHour, setSelectedHour] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const colorScheme = useColorScheme() ?? "light";
-  const colors = Colors[colorScheme];
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   useEffect(() => {
     const fetchHorarios = async () => {
@@ -198,7 +200,7 @@ export default function ScheduleByProfScreen() {
   if (loading) {
     return (
       <ThemedView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={UTEQColors.bluePrimary} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <ThemedText style={styles.loadingText}>Cargando...</ThemedText>
       </ThemedView>
     );
@@ -355,20 +357,20 @@ export default function ScheduleByProfScreen() {
                     setSelectedDay(itemValue);
                     setSelectedHour(""); // reset hour when day changes
                   }}
-                  style={[styles.picker, { color: UTEQColors.textPrimary }]}
-                  dropdownIconColor={UTEQColors.bluePrimary}
+                  style={[styles.picker, { color: colors.text }]}
+                  dropdownIconColor={colors.primary}
                 >
                   <Picker.Item
                     label="Seleccione un día"
                     value=""
-                    color={UTEQColors.textSecondary}
+                    color={colors.textSecondary}
                   />
                   {freeDays.map((day) => (
                     <Picker.Item
                       key={day}
                       label={day}
                       value={day}
-                      color={UTEQColors.textPrimary}
+                      color={colors.text}
                     />
                   ))}
                 </Picker>
@@ -382,20 +384,20 @@ export default function ScheduleByProfScreen() {
                 <Picker
                   selectedValue={selectedHour}
                   onValueChange={(itemValue) => setSelectedHour(itemValue)}
-                  style={[styles.picker, { color: UTEQColors.textPrimary }]}
-                  dropdownIconColor={UTEQColors.bluePrimary}
+                  style={[styles.picker, { color: colors.text }]}
+                  dropdownIconColor={colors.primary}
                 >
                   <Picker.Item
                     label="Seleccione una hora"
                     value=""
-                    color={UTEQColors.textSecondary}
+                    color={colors.textSecondary}
                   />
                   {freeHours.map((hour) => (
                     <Picker.Item
                       key={hour}
                       label={`${hour}:00`}
                       value={hour.toString()}
-                      color={UTEQColors.textPrimary}
+                      color={colors.text}
                     />
                   ))}
                 </Picker>
@@ -427,193 +429,194 @@ export default function ScheduleByProfScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: UTEQColors.gray50,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: UTEQColors.white,
-  },
-  loadingText: {
-    marginTop: Spacing.md,
-    fontSize: FontSizes.base,
-    color: UTEQColors.textSecondary,
-  },
-  header: {
-    backgroundColor: UTEQColors.bluePrimary,
-    paddingTop: Spacing.xl + 24,
-    paddingBottom: Spacing.xl + 10,
-    paddingHorizontal: Spacing.lg,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 4,
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
     },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-    zIndex: 10,
-  },
-  headerTitle: {
-    fontSize: FontSizes["2xl"],
-    fontWeight: "800",
-    color: UTEQColors.white,
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: FontSizes.sm,
-    color: "rgba(255, 255, 255, 0.9)",
-    lineHeight: 20,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  searchContainer: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    backgroundColor: UTEQColors.gray50,
-  },
-  searchInputContainer: {
-    marginBottom: 0,
-  },
-  searchInput: {
-    backgroundColor: UTEQColors.white,
-    borderWidth: 0,
-    color: UTEQColors.textPrimary,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+    },
+    loadingText: {
+      marginTop: Spacing.md,
+      fontSize: FontSizes.base,
+      color: colors.textSecondary,
+    },
+    header: {
+      backgroundColor: colors.primaryStrong,
+      paddingTop: Spacing.xl + 24,
+      paddingBottom: Spacing.xl + 10,
+      paddingHorizontal: Spacing.lg,
+      borderBottomLeftRadius: 30,
+      borderBottomRightRadius: 30,
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: 4,
       },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  scrollContent: {
-    padding: Spacing.lg,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
-  professorCard: {
-    marginBottom: Spacing.lg,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    backgroundColor: UTEQColors.white,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  avatarPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: UTEQColors.blueLight,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: Spacing.sm,
-  },
-  avatarText: {
-    fontSize: FontSizes.lg,
-    fontWeight: "700",
-    color: UTEQColors.bluePrimary,
-  },
-  professorName: {
-    fontSize: FontSizes.lg,
-    fontWeight: "700",
-    color: UTEQColors.textPrimary,
-    flex: 1,
-  },
-  scheduleButton: {
-    marginTop: Spacing.md,
-  },
-  emptyCard: {
-    padding: Spacing.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "transparent",
-    borderWidth: 2,
-    borderColor: UTEQColors.gray300,
-    borderStyle: "dashed",
-  },
-  emptyText: {
-    fontSize: FontSizes.base,
-    color: UTEQColors.textSecondary,
-    textAlign: "center",
-  },
-  modalContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-  },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  modalContent: {
-    width: "90%",
-    maxWidth: 400,
-    backgroundColor: UTEQColors.white,
-    padding: Spacing.xl,
-    borderRadius: BorderRadius.xl,
-    elevation: 10,
-  },
-  modalTitle: {
-    fontSize: FontSizes.xl,
-    fontWeight: "700",
-    color: UTEQColors.textPrimary,
-    textAlign: "center",
-    marginBottom: 4,
-  },
-  modalProfName: {
-    fontSize: FontSizes.lg,
-    fontWeight: "600",
-    color: UTEQColors.bluePrimary,
-    textAlign: "center",
-    marginBottom: Spacing.sm,
-  },
-  modalSubtitle: {
-    fontSize: FontSizes.sm,
-    color: UTEQColors.textSecondary,
-    marginBottom: Spacing.lg,
-    textAlign: "center",
-  },
-  pickerContainer: {
-    marginBottom: Spacing.md,
-  },
-  pickerLabel: {
-    fontSize: FontSizes.sm,
-    fontWeight: "600",
-    color: UTEQColors.textPrimary,
-    marginBottom: Spacing.xs,
-    marginLeft: 4,
-  },
-  pickerWrapper: {
-    borderRadius: BorderRadius.md,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: UTEQColors.gray300,
-    backgroundColor: UTEQColors.gray50,
-  },
-  picker: {
-    height: 50,
-  },
-  modalButtons: {
-    flexDirection: "row",
-    gap: Spacing.md,
-    marginTop: Spacing.lg,
-  },
-  modalButton: {
-    flex: 1,
-  },
-});
+      shadowOpacity: 0.15,
+      shadowRadius: 12,
+      elevation: 8,
+      zIndex: 10,
+    },
+    headerTitle: {
+      fontSize: FontSizes["2xl"],
+      fontWeight: "800",
+      color: UTEQColors.white,
+      marginBottom: 4,
+    },
+    headerSubtitle: {
+      fontSize: FontSizes.sm,
+      color: "rgba(255, 255, 255, 0.9)",
+      lineHeight: 20,
+    },
+    scrollView: {
+      flex: 1,
+    },
+    searchContainer: {
+      paddingHorizontal: Spacing.lg,
+      paddingTop: Spacing.lg,
+      backgroundColor: colors.background,
+    },
+    searchInputContainer: {
+      marginBottom: 0,
+    },
+    searchInput: {
+      backgroundColor: colors.surface,
+      borderWidth: 0,
+      color: colors.text,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
+    scrollContent: {
+      padding: Spacing.lg,
+      paddingTop: Spacing.xl,
+      paddingBottom: Spacing.xl,
+    },
+    professorCard: {
+      marginBottom: Spacing.lg,
+      padding: Spacing.md,
+      borderRadius: BorderRadius.lg,
+      backgroundColor: colors.surface,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: Spacing.md,
+    },
+    avatarPlaceholder: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.primarySoft,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: Spacing.sm,
+    },
+    avatarText: {
+      fontSize: FontSizes.lg,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    professorName: {
+      fontSize: FontSizes.lg,
+      fontWeight: "700",
+      color: colors.text,
+      flex: 1,
+    },
+    scheduleButton: {
+      marginTop: Spacing.md,
+    },
+    emptyCard: {
+      padding: Spacing.xl,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "transparent",
+      borderWidth: 2,
+      borderColor: colors.border,
+      borderStyle: "dashed",
+    },
+    emptyText: {
+      fontSize: FontSizes.base,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    modalContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(0, 0, 0, 0.6)",
+    },
+    modalBackdrop: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    modalContent: {
+      width: "90%",
+      maxWidth: 400,
+      backgroundColor: colors.surface,
+      padding: Spacing.xl,
+      borderRadius: BorderRadius.xl,
+      elevation: 10,
+    },
+    modalTitle: {
+      fontSize: FontSizes.xl,
+      fontWeight: "700",
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: 4,
+    },
+    modalProfName: {
+      fontSize: FontSizes.lg,
+      fontWeight: "600",
+      color: colors.primary,
+      textAlign: "center",
+      marginBottom: Spacing.sm,
+    },
+    modalSubtitle: {
+      fontSize: FontSizes.sm,
+      color: colors.textSecondary,
+      marginBottom: Spacing.lg,
+      textAlign: "center",
+    },
+    pickerContainer: {
+      marginBottom: Spacing.md,
+    },
+    pickerLabel: {
+      fontSize: FontSizes.sm,
+      fontWeight: "600",
+      color: colors.text,
+      marginBottom: Spacing.xs,
+      marginLeft: 4,
+    },
+    pickerWrapper: {
+      borderRadius: BorderRadius.md,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    picker: {
+      height: 50,
+    },
+    modalButtons: {
+      flexDirection: "row",
+      gap: Spacing.md,
+      marginTop: Spacing.lg,
+    },
+    modalButton: {
+      flex: 1,
+    },
+  });

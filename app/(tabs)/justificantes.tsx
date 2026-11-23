@@ -1,3 +1,5 @@
+import type { ThemeColors } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 // app/(tabs)/justificantes.tsx
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -7,7 +9,8 @@ import api from "@/services/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -38,6 +41,9 @@ const DRIVE_FILE_URL = (fileId: string) =>
   `https://www.googleapis.com/drive/v3/files/${fileId}?fields=webViewLink`;
 
 export default function JustificantesScreen() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const [justificantes, setJustificantes] = useState<Justificante[]>([]);
   const [loading, setLoading] = useState(false);
@@ -206,9 +212,9 @@ export default function JustificantesScreen() {
 
   const renderEstado = (estado: EstadoJustificante) => {
     const colores: Record<EstadoJustificante, string> = {
-      pendiente: "#f0ad4e",
-      aceptado: "#5cb85c",
-      rechazado: "#d9534f",
+      pendiente: colors.warning,
+      aceptado: colors.success,
+      rechazado: colors.error,
     };
     return (
       <View style={[styles.badge, { backgroundColor: colores[estado] }]}>
@@ -218,7 +224,7 @@ export default function JustificantesScreen() {
   };
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={[styles.container, { paddingTop: insets.top + 16 }]}>
       <ThemedText type="title" style={styles.title}>
         Mis justificantes
       </ThemedText>
@@ -285,7 +291,7 @@ export default function JustificantesScreen() {
             <TextInput
               style={styles.input}
               placeholder="Ej. Cita médica, trámite familiar..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.placeholder}
               value={motivo}
               onChangeText={setMotivo}
               multiline
@@ -360,95 +366,96 @@ export default function JustificantesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-  title: { fontSize: 24, fontWeight: "bold", marginBottom: 16 },
-  uploadButton: { marginBottom: 12 },
-  loader: { marginVertical: 12 },
-  list: { paddingBottom: 40 },
-  card: {
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-    backgroundColor: "rgba(0,0,0,0.04)",
-  },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, padding: 20 },
+    title: { fontSize: 24, fontWeight: "bold", marginBottom: 16 },
+    uploadButton: { marginBottom: 12 },
+    loader: { marginVertical: 12 },
+    list: { paddingBottom: 40 },
+    card: {
+      borderRadius: 12,
+      padding: 14,
+      marginBottom: 12,
+      backgroundColor: "rgba(0,0,0,0.04)",
+    },
+    cardHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
 
-  cardMotivo: { fontSize: 16, fontWeight: "600" },
-  cardFecha: { fontSize: 13, opacity: 0.7, marginTop: 4 },
-  comentario: { fontSize: 13, marginTop: 6, fontStyle: "italic" },
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
-  badgeText: { color: "#fff", fontSize: 12, fontWeight: "600" },
-  empty: { textAlign: "center", opacity: 0.6, marginTop: 40 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "#00000066",
-    justifyContent: "center",
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 20,
-  },
+    cardMotivo: { fontSize: 16, fontWeight: "600" },
+    cardFecha: { fontSize: 13, opacity: 0.7, marginTop: 4 },
+    comentario: { fontSize: 13, marginTop: 6, fontStyle: "italic" },
+    badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+    badgeText: { color: "#fff", fontSize: 12, fontWeight: "600" },
+    empty: { textAlign: "center", opacity: 0.6, marginTop: 40 },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "#00000066",
+      justifyContent: "center",
+      padding: 20,
+    },
+    modalCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 20,
+    },
 
-  modalTitle: {
-    marginBottom: 16,
-    color: "#111827", // 👈 nuevo
-  },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    marginBottom: 6,
-    marginTop: 10,
-    color: "#111827", // 👈 nuevo
-  },
-  input: {
-    backgroundColor: "#F9FAFB",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    minHeight: 44,
-  },
-  dateButton: {
-    backgroundColor: "#F9FAFB",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  datePicker: {
-    marginTop: 8,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: "#F9FAFB",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    color: "#111827", // 👈 nuevo
-  },
-  selectedDate: {
-    textAlign: "center",
-    marginBottom: 10,
-    fontWeight: "600",
-    color: "#111827", // 👈 nuevo
-  },
-  datePickerButtons: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginBottom: 10,
-  },
-  modalButtons: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 20,
-  },
-});
+    modalTitle: {
+      marginBottom: 16,
+      color: colors.text, // 👈 nuevo
+    },
+    fieldLabel: {
+      fontSize: 13,
+      fontWeight: "600",
+      marginBottom: 6,
+      marginTop: 10,
+      color: colors.text, // 👈 nuevo
+    },
+    input: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 14,
+      minHeight: 44,
+    },
+    dateButton: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+    },
+    datePicker: {
+      marginTop: 8,
+      padding: 12,
+      borderRadius: 10,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      color: colors.text, // 👈 nuevo
+    },
+    selectedDate: {
+      textAlign: "center",
+      marginBottom: 10,
+      fontWeight: "600",
+      color: colors.text, // 👈 nuevo
+    },
+    datePickerButtons: {
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 8,
+      marginBottom: 10,
+    },
+    modalButtons: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 20,
+    },
+  });

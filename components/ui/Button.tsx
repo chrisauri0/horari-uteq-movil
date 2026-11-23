@@ -1,12 +1,22 @@
-import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, ViewStyle, TextStyle } from 'react-native';
-import { UTEQColors, BorderRadius, Spacing, FontSizes, Shadows } from '@/constants/theme';
+import { BorderRadius, FontSizes, Shadows, Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import * as Haptics from "expo-haptics";
+import React from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextStyle,
+  ViewStyle,
+} from "react-native";
 
 export interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
-  size?: 'small' | 'medium' | 'large';
+  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
+  size?: "small" | "medium" | "large";
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
@@ -17,118 +27,119 @@ export interface ButtonProps {
 export const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
-  variant = 'primary',
-  size = 'medium',
+  variant = "primary",
+  size = "medium",
   disabled = false,
   loading = false,
   fullWidth = false,
   style,
   textStyle,
 }) => {
-  const getButtonStyle = (): ViewStyle => {
-    const baseStyle: ViewStyle = {
-      borderRadius: BorderRadius.md,
-      paddingVertical: size === 'small' ? Spacing.sm : size === 'large' ? Spacing.md : Spacing.sm + 2,
-      paddingHorizontal: size === 'small' ? Spacing.md : size === 'large' ? Spacing.xl : Spacing.lg,
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: size === 'small' ? 36 : size === 'large' ? 52 : 44,
-      ...(fullWidth && { width: '100%' }),
-      ...Shadows.sm,
-    };
+  const { colors, isDark } = useTheme();
+  const inactive = disabled || loading;
 
-    if (disabled || loading) {
-      return {
-        ...baseStyle,
-        backgroundColor: UTEQColors.gray300,
-        opacity: 0.6,
-      };
-    }
-
+  const palette = (() => {
     switch (variant) {
-      case 'primary':
+      case "secondary":
         return {
-          ...baseStyle,
-          backgroundColor: UTEQColors.bluePrimary,
+          bg: colors.primarySoft,
+          fg: colors.primary,
+          border: colors.primarySoftBorder,
+          shadow: false,
         };
-      case 'secondary':
+      case "outline":
         return {
-          ...baseStyle,
-          backgroundColor: UTEQColors.blueLight,
+          bg: "transparent",
+          fg: colors.primary,
+          border: colors.primary,
+          shadow: false,
         };
-      case 'outline':
+      case "ghost":
         return {
-          ...baseStyle,
-          backgroundColor: 'transparent',
-          borderWidth: 2,
-          borderColor: UTEQColors.bluePrimary,
-          shadowOpacity: 0,
-          elevation: 0,
+          bg: "transparent",
+          fg: colors.primary,
+          border: "transparent",
+          shadow: false,
         };
-      case 'ghost':
+      case "danger":
         return {
-          ...baseStyle,
-          backgroundColor: 'transparent',
-          shadowOpacity: 0,
-          elevation: 0,
+          bg: colors.error,
+          fg: isDark ? "#0B1220" : "#FFFFFF",
+          border: colors.error,
+          shadow: true,
         };
       default:
-        return baseStyle;
-    }
-  };
-
-  const getTextStyle = (): TextStyle => {
-    const baseStyle: TextStyle = {
-      fontSize: size === 'small' ? FontSizes.sm : size === 'large' ? FontSizes.lg : FontSizes.base,
-      fontWeight: '600',
-    };
-
-    if (disabled || loading) {
-      return {
-        ...baseStyle,
-        color: UTEQColors.gray600,
-      };
-    }
-
-    switch (variant) {
-      case 'primary':
-      case 'secondary':
         return {
-          ...baseStyle,
-          color: UTEQColors.white,
+          bg: colors.primary,
+          fg: colors.onPrimary,
+          border: colors.primary,
+          shadow: true,
         };
-      case 'outline':
-      case 'ghost':
-        return {
-          ...baseStyle,
-          color: UTEQColors.bluePrimary,
-        };
-      default:
-        return baseStyle;
     }
+  })();
+
+  const height = size === "small" ? 38 : size === "large" ? 54 : 46;
+  const fontSize =
+    size === "small"
+      ? FontSizes.sm
+      : size === "large"
+        ? FontSizes.lg
+        : FontSizes.base;
+
+  const handlePress = () => {
+    if (Platform.OS !== "web")
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
   };
 
   return (
-    <TouchableOpacity
-      style={[getButtonStyle(), style]}
-      onPress={onPress}
-      disabled={disabled || loading}
-      activeOpacity={0.8}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      onPress={handlePress}
+      disabled={inactive}
+      style={({ pressed }) => [
+        styles.base,
+        {
+          minHeight: height,
+          paddingHorizontal: size === "small" ? Spacing.md : Spacing.lg,
+          backgroundColor: inactive ? colors.surfaceMuted : palette.bg,
+          borderColor: inactive ? colors.border : palette.border,
+          opacity: pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        },
+        palette.shadow && !inactive ? Shadows.sm : null,
+        fullWidth ? { width: "100%" } : null,
+        style,
+      ]}
+    >
       {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={variant === 'outline' || variant === 'ghost' ? UTEQColors.bluePrimary : UTEQColors.white}
-        />
+        <ActivityIndicator size="small" color={palette.fg} />
       ) : (
-        <Text style={[getTextStyle(), textStyle]}>{title}</Text>
+        <Text
+          style={[
+            styles.text,
+            { fontSize, color: inactive ? colors.textMuted : palette.fg },
+            textStyle,
+          ]}
+        >
+          {title}
+        </Text>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  button: {
-    borderRadius: BorderRadius.md,
+  base: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  text: {
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
 });
-

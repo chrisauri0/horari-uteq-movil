@@ -15,7 +15,12 @@ export function ThemedText({
   type = "default",
   ...rest
 }: ThemedTextProps) {
-  const color = useThemeColor({ light: lightColor, dark: darkColor }, "text");
+  const textColor = useThemeColor(
+    { light: lightColor, dark: darkColor },
+    "text",
+  );
+  const linkColor = useThemeColor({}, "primary");
+  const color = type === "link" ? linkColor : textColor;
 
   return (
     <Text
@@ -37,7 +42,6 @@ const styles = StyleSheet.create({
   default: {
     fontSize: 16,
     lineHeight: 24,
-    color: "#111827", // 👈 nuevo
   },
   defaultSemiBold: {
     fontSize: 16,
@@ -48,16 +52,14 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: "bold",
     lineHeight: 32,
-    color: "#111827", // 👈 nuevo
   },
   subtitle: {
     fontSize: 20,
-    fontWeight: "bold",
-    color: "#111827", // 👈 nuevo
+    fontWeight: "700",
   },
   link: {
     lineHeight: 30,
     fontSize: 16,
-    color: "#0a7ea4",
+    fontWeight: "600",
   },
 });

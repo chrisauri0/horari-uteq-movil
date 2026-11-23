@@ -1,7 +1,7 @@
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { BorderRadius, Colors, FontSizes, Spacing } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import { BorderRadius, FontSizes, Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Card } from "./Card";
 
@@ -28,8 +28,8 @@ interface PostCardProps {
 }
 
 export function PostCard({ post, onUpvote, onDownvote }: PostCardProps) {
-  const colorScheme = useColorScheme() ?? "light";
-  const colors = Colors[colorScheme];
+  const { colors, isDark } = useTheme();
+  const downFg = isDark ? "#0B1220" : "#FFFFFF";
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -76,7 +76,7 @@ export function PostCard({ post, onUpvote, onDownvote }: PostCardProps) {
       <ThemedText
         style={{
           fontSize: FontSizes.sm,
-          color: colors.tabIconDefault,
+          color: colors.textMuted,
           marginBottom: Spacing.md,
         }}
       >
@@ -85,10 +85,15 @@ export function PostCard({ post, onUpvote, onDownvote }: PostCardProps) {
       </ThemedText>
 
       {/* Sección de reacciones */}
-      <View style={styles.reactionsContainer}>
+      <View
+        style={[styles.reactionsContainer, { borderTopColor: colors.border }]}
+      >
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Me gusta"
           style={[
             styles.reactionButton,
+            { backgroundColor: colors.surfaceMuted },
             post.user_reaction === "up" && {
               backgroundColor: colors.tint,
             },
@@ -98,13 +103,20 @@ export function PostCard({ post, onUpvote, onDownvote }: PostCardProps) {
           <IconSymbol
             size={18}
             name="arrow.up"
-            color={post.user_reaction === "up" ? "#fff" : colors.text}
+            color={
+              post.user_reaction === "up"
+                ? colors.onPrimary
+                : colors.textSecondary
+            }
           />
           <ThemedText
             style={{
               fontSize: FontSizes.sm,
               marginLeft: Spacing.xs,
-              color: post.user_reaction === "up" ? "#fff" : colors.text,
+              color:
+                post.user_reaction === "up"
+                  ? colors.onPrimary
+                  : colors.textSecondary,
             }}
           >
             {post.score > 0 ? post.score : ""}
@@ -112,10 +124,13 @@ export function PostCard({ post, onUpvote, onDownvote }: PostCardProps) {
         </TouchableOpacity>
 
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="No me gusta"
           style={[
             styles.reactionButton,
+            { backgroundColor: colors.surfaceMuted },
             post.user_reaction === "down" && {
-              backgroundColor: "#FF6B6B",
+              backgroundColor: colors.error,
             },
           ]}
           onPress={() => onDownvote(post.id)}
@@ -123,13 +138,16 @@ export function PostCard({ post, onUpvote, onDownvote }: PostCardProps) {
           <IconSymbol
             size={18}
             name="arrow.down"
-            color={post.user_reaction === "down" ? "#fff" : colors.text}
+            color={
+              post.user_reaction === "down" ? downFg : colors.textSecondary
+            }
           />
           <ThemedText
             style={{
               fontSize: FontSizes.sm,
               marginLeft: Spacing.xs,
-              color: post.user_reaction === "down" ? "#fff" : colors.text,
+              color:
+                post.user_reaction === "down" ? downFg : colors.textSecondary,
             }}
           >
             {post.score < 0 ? Math.abs(post.score) : ""}
@@ -137,7 +155,7 @@ export function PostCard({ post, onUpvote, onDownvote }: PostCardProps) {
         </TouchableOpacity>
 
         <View style={styles.viewsContainer}>
-          <IconSymbol size={16} name="eye" color={colors.tabIconDefault} />
+          <IconSymbol size={16} name="eye" color={colors.textMuted} />
           <ThemedText
             style={{ fontSize: FontSizes.sm, marginLeft: Spacing.xs }}
           >
@@ -155,15 +173,14 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingTop: Spacing.md,
     borderTopWidth: 1,
-    borderTopColor: "#e0e0e0",
   },
   reactionButton: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: "#f0f0f0",
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.full,
+    minHeight: 36,
   },
   viewsContainer: {
     flexDirection: "row",

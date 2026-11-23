@@ -1,69 +1,49 @@
-import React from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
-import { UTEQColors, BorderRadius, Spacing, Shadows } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
+import { BorderRadius, Shadows, Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import React from "react";
+import { View, ViewStyle } from "react-native";
 
 export interface CardProps {
   children: React.ReactNode;
   style?: ViewStyle;
-  variant?: 'default' | 'elevated' | 'outlined';
-  padding?: 'none' | 'small' | 'medium' | 'large';
+  variant?: "default" | "elevated" | "outlined";
+  padding?: "none" | "small" | "medium" | "large";
 }
+
+const PADDING = {
+  none: 0,
+  small: Spacing.sm,
+  medium: Spacing.md,
+  large: Spacing.lg,
+};
 
 export const Card: React.FC<CardProps> = ({
   children,
   style,
-  variant = 'default',
-  padding = 'medium',
+  variant = "default",
+  padding = "medium",
 }) => {
-  const colorScheme = useColorScheme() ?? 'light';
-  const colors = Colors[colorScheme];
+  const { colors, isDark } = useTheme();
 
-  const getPadding = () => {
-    switch (padding) {
-      case 'none':
-        return 0;
-      case 'small':
-        return Spacing.sm;
-      case 'medium':
-        return Spacing.md;
-      case 'large':
-        return Spacing.lg;
-      default:
-        return Spacing.md;
-    }
+  // En modo oscuro las sombras casi no se ven: se compensa con borde sutil.
+  const base: ViewStyle = {
+    backgroundColor: colors.card,
+    borderRadius: BorderRadius.xl,
+    padding: PADDING[padding] ?? Spacing.md,
+    borderWidth: 1,
+    borderColor:
+      variant === "outlined" || isDark ? colors.border : "transparent",
+    shadowColor: colors.shadow,
   };
 
-  const getCardStyle = (): ViewStyle => {
-    const baseStyle: ViewStyle = {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
-      padding: getPadding(),
-    };
+  const elevation =
+    variant === "elevated"
+      ? Shadows.md
+      : variant === "outlined"
+        ? undefined
+        : Shadows.sm;
 
-    switch (variant) {
-      case 'elevated':
-        return {
-          ...baseStyle,
-          ...Shadows.lg,
-        };
-      case 'outlined':
-        return {
-          ...baseStyle,
-          borderWidth: 1,
-          borderColor: colors.border,
-          ...Shadows.sm,
-        };
-      case 'default':
-      default:
-        return {
-          ...baseStyle,
-          ...Shadows.md,
-        };
-    }
-  };
-
-  return <View style={[getCardStyle(), style]}>{children}</View>;
+  return (
+    <View style={[base, !isDark ? elevation : null, style]}>{children}</View>
+  );
 };
-

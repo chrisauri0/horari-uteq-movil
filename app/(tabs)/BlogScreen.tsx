@@ -1,19 +1,22 @@
+import type { ThemeColors } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 import { Button } from "@/components/ui";
 import {
-    BorderRadius,
-    FontSizes,
-    Spacing,
-    UTEQColors,
+  BorderRadius,
+  FontSizes,
+  Spacing,
+  UTEQColors,
 } from "@/constants/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useMemo, useState } from "react";
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ScrollView,
+  StyleSheet,
+  Text as RNText,
+  type TextProps,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 type FeedFilter = "TODOS" | "OFICIALES" | "ALUMNOS";
@@ -32,18 +35,18 @@ type FeedPost = {
   pinned?: boolean;
 };
 
-const FEED_THEME = {
-  bg: "#F8FAFC",
-  hero: "#0B3C5D",
-  heroSoft: "#145374",
-  accent: "#F97316",
-  accentSoft: "#FDBA74",
-  official: "#0E7490",
-  officialSoft: "#ECFEFF",
-  student: "#7C2D12",
-  studentSoft: "#FFF7ED",
-  border: "#E2E8F0",
-};
+const feedTheme = (c: ThemeColors) => ({
+  bg: c.background,
+  hero: c.headerBg,
+  heroSoft: c.primaryStrong,
+  accent: c.accent,
+  accentSoft: c.accentSoft,
+  official: c.primaryStrong,
+  officialSoft: c.primarySoft,
+  student: c.accentStrong,
+  studentSoft: c.accentSoft,
+  border: c.border,
+});
 
 const OFFICIAL_POSTS: FeedPost[] = [
   {
@@ -114,7 +117,15 @@ const STUDENT_SEED_POSTS: FeedPost[] = [
 
 const FILTERS: FeedFilter[] = ["TODOS", "OFICIALES", "ALUMNOS"];
 
+// Text con color por defecto del tema (evita texto negro sobre fondo oscuro).
+const Text = ({ style, ...rest }: TextProps) => {
+  const { colors } = useTheme();
+  return <RNText {...rest} style={[{ color: colors.text }, style]} />;
+};
+
 export default function BlogScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [activeFilter, setActiveFilter] = useState<FeedFilter>("TODOS");
   const [studentPosts, setStudentPosts] =
     useState<FeedPost[]>(STUDENT_SEED_POSTS);
@@ -193,14 +204,14 @@ export default function BlogScreen() {
           <Text style={styles.cardTitle}>Crear anuncio de alumno</Text>
           <TextInput
             placeholder="Titulo del anuncio"
-            placeholderTextColor={UTEQColors.gray400}
+            placeholderTextColor={colors.placeholder}
             value={draftTitle}
             onChangeText={setDraftTitle}
             style={styles.input}
           />
           <TextInput
             placeholder="Describe tu anuncio..."
-            placeholderTextColor={UTEQColors.gray400}
+            placeholderTextColor={colors.placeholder}
             value={draftBody}
             onChangeText={setDraftBody}
             multiline
@@ -340,271 +351,274 @@ export default function BlogScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: FEED_THEME.bg,
-  },
-  content: {
-    paddingBottom: Spacing.xl,
-  },
-  hero: {
-    backgroundColor: FEED_THEME.hero,
-    paddingTop: Spacing.xl + 24,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.lg,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-  heroTitle: {
-    color: UTEQColors.white,
-    fontSize: FontSizes["2xl"],
-    fontWeight: "800",
-  },
-  heroSubtitle: {
-    color: "rgba(255,255,255,0.88)",
-    marginTop: Spacing.xs,
-    fontSize: FontSizes.sm,
-    lineHeight: 20,
-  },
-  heroChipsRow: {
-    marginTop: Spacing.md,
-    flexDirection: "row",
-    gap: Spacing.sm,
-  },
-  heroChipOfficial: {
-    backgroundColor: FEED_THEME.official,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: BorderRadius.full,
-  },
-  heroChipStudent: {
-    backgroundColor: FEED_THEME.accentSoft,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: BorderRadius.full,
-  },
-  heroChipText: {
-    color: UTEQColors.white,
-    fontSize: FontSizes.xs,
-    fontWeight: "700",
-  },
-  heroChipTextAlt: {
-    color: FEED_THEME.student,
-    fontSize: FontSizes.xs,
-    fontWeight: "700",
-  },
-  composerCard: {
-    marginHorizontal: Spacing.lg,
-    marginTop: Spacing.lg,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    backgroundColor: UTEQColors.white,
-    borderWidth: 1,
-    borderColor: FEED_THEME.border,
-  },
-  cardTitle: {
-    fontSize: FontSizes.base,
-    fontWeight: "700",
-    color: FEED_THEME.hero,
-    marginBottom: Spacing.sm,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: FEED_THEME.border,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    fontSize: FontSizes.sm,
-    color: UTEQColors.textPrimary,
-    marginBottom: Spacing.sm,
-    backgroundColor: UTEQColors.gray50,
-  },
-  bodyInput: {
-    minHeight: 96,
-  },
-  tagsRow: {
-    flexDirection: "row",
-    gap: Spacing.xs,
-    flexWrap: "wrap",
-    marginBottom: Spacing.sm,
-  },
-  tagButton: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
-    borderRadius: BorderRadius.full,
-    backgroundColor: UTEQColors.gray100,
-    borderWidth: 1,
-    borderColor: UTEQColors.gray200,
-  },
-  tagButtonSelected: {
-    backgroundColor: FEED_THEME.accent,
-    borderColor: FEED_THEME.accent,
-  },
-  tagButtonText: {
-    color: UTEQColors.gray700,
-    fontSize: FontSizes.xs,
-    fontWeight: "600",
-  },
-  tagButtonTextSelected: {
-    color: UTEQColors.white,
-  },
-  publishButton: {
-    backgroundColor: FEED_THEME.heroSoft,
-  },
-  publishButtonText: {
-    color: UTEQColors.white,
-  },
-  sectionHeader: {
-    marginTop: Spacing.lg,
-    marginHorizontal: Spacing.lg,
-  },
-  sectionTitle: {
-    fontSize: FontSizes.lg,
-    fontWeight: "700",
-    color: FEED_THEME.hero,
-    marginBottom: Spacing.sm,
-  },
-  officialRow: {
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  officialCard: {
-    width: 280,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    backgroundColor: FEED_THEME.officialSoft,
-    borderWidth: 1,
-    borderColor: "#A5F3FC",
-  },
-  postHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.xs,
-  },
-  officialBadge: {
-    backgroundColor: FEED_THEME.official,
-    color: UTEQColors.white,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: BorderRadius.full,
-    fontSize: FontSizes.xs,
-    fontWeight: "700",
-  },
-  postDate: {
-    color: UTEQColors.gray500,
-    fontSize: FontSizes.xs,
-  },
-  postTitle: {
-    fontSize: FontSizes.base,
-    fontWeight: "700",
-    color: FEED_THEME.hero,
-    marginBottom: Spacing.xs,
-  },
-  postBody: {
-    color: UTEQColors.gray700,
-    fontSize: FontSizes.sm,
-    lineHeight: 20,
-  },
-  postSource: {
-    marginTop: Spacing.sm,
-    color: FEED_THEME.official,
-    fontSize: FontSizes.xs,
-    fontWeight: "700",
-  },
-  filterRow: {
-    flexDirection: "row",
-    gap: Spacing.xs,
-    marginTop: Spacing.xs,
-  },
-  filterButton: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1,
-    borderColor: UTEQColors.gray300,
-    backgroundColor: UTEQColors.white,
-  },
-  filterButtonSelected: {
-    backgroundColor: FEED_THEME.hero,
-    borderColor: FEED_THEME.hero,
-  },
-  filterButtonText: {
-    fontSize: FontSizes.xs,
-    color: UTEQColors.gray600,
-    fontWeight: "700",
-  },
-  filterButtonTextSelected: {
-    color: UTEQColors.white,
-  },
-  feedCard: {
-    marginHorizontal: Spacing.lg,
-    marginTop: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-  },
-  feedCardOfficial: {
-    backgroundColor: FEED_THEME.officialSoft,
-    borderColor: "#A5F3FC",
-  },
-  feedCardStudent: {
-    backgroundColor: FEED_THEME.studentSoft,
-    borderColor: "#FED7AA",
-  },
-  postRoleBadge: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: BorderRadius.full,
-    fontSize: FontSizes.xs,
-    fontWeight: "700",
-  },
-  postRoleOfficial: {
-    backgroundColor: FEED_THEME.official,
-    color: UTEQColors.white,
-  },
-  postRoleStudent: {
-    backgroundColor: FEED_THEME.accent,
-    color: UTEQColors.white,
-  },
-  feedCardTitle: {
-    fontSize: FontSizes.base,
-    fontWeight: "700",
-    color: UTEQColors.textPrimary,
-    marginTop: Spacing.xs,
-  },
-  feedCardBody: {
-    marginTop: Spacing.xs,
-    color: UTEQColors.gray700,
-    fontSize: FontSizes.sm,
-    lineHeight: 20,
-  },
-  feedMetaRow: {
-    marginTop: Spacing.sm,
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  authorText: {
-    fontSize: FontSizes.xs,
-    color: UTEQColors.gray600,
-    fontWeight: "700",
-  },
-  tagText: {
-    fontSize: FontSizes.xs,
-    color: FEED_THEME.hero,
-    fontWeight: "700",
-  },
-  reactionRow: {
-    marginTop: Spacing.sm,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    borderTopWidth: 1,
-    borderTopColor: UTEQColors.gray200,
-    paddingTop: Spacing.sm,
-  },
-  reactionText: {
-    fontSize: FontSizes.xs,
-    color: UTEQColors.gray600,
-  },
-});
+const makeStyles = (colors: ThemeColors) => {
+  const FEED_THEME = feedTheme(colors);
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: FEED_THEME.bg,
+    },
+    content: {
+      paddingBottom: Spacing.xl,
+    },
+    hero: {
+      backgroundColor: FEED_THEME.hero,
+      paddingTop: Spacing.xl + 24,
+      paddingHorizontal: Spacing.lg,
+      paddingBottom: Spacing.lg,
+      borderBottomLeftRadius: 28,
+      borderBottomRightRadius: 28,
+    },
+    heroTitle: {
+      color: UTEQColors.white,
+      fontSize: FontSizes["2xl"],
+      fontWeight: "800",
+    },
+    heroSubtitle: {
+      color: "rgba(255,255,255,0.88)",
+      marginTop: Spacing.xs,
+      fontSize: FontSizes.sm,
+      lineHeight: 20,
+    },
+    heroChipsRow: {
+      marginTop: Spacing.md,
+      flexDirection: "row",
+      gap: Spacing.sm,
+    },
+    heroChipOfficial: {
+      backgroundColor: FEED_THEME.official,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: 6,
+      borderRadius: BorderRadius.full,
+    },
+    heroChipStudent: {
+      backgroundColor: FEED_THEME.accentSoft,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: 6,
+      borderRadius: BorderRadius.full,
+    },
+    heroChipText: {
+      color: UTEQColors.white,
+      fontSize: FontSizes.xs,
+      fontWeight: "700",
+    },
+    heroChipTextAlt: {
+      color: FEED_THEME.student,
+      fontSize: FontSizes.xs,
+      fontWeight: "700",
+    },
+    composerCard: {
+      marginHorizontal: Spacing.lg,
+      marginTop: Spacing.lg,
+      padding: Spacing.md,
+      borderRadius: BorderRadius.lg,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: FEED_THEME.border,
+    },
+    cardTitle: {
+      fontSize: FontSizes.base,
+      fontWeight: "700",
+      color: colors.primary,
+      marginBottom: Spacing.sm,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: FEED_THEME.border,
+      borderRadius: BorderRadius.md,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: Spacing.sm,
+      fontSize: FontSizes.sm,
+      color: colors.text,
+      marginBottom: Spacing.sm,
+      backgroundColor: colors.background,
+    },
+    bodyInput: {
+      minHeight: 96,
+    },
+    tagsRow: {
+      flexDirection: "row",
+      gap: Spacing.xs,
+      flexWrap: "wrap",
+      marginBottom: Spacing.sm,
+    },
+    tagButton: {
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 6,
+      borderRadius: BorderRadius.full,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tagButtonSelected: {
+      backgroundColor: FEED_THEME.accent,
+      borderColor: FEED_THEME.accent,
+    },
+    tagButtonText: {
+      color: colors.text,
+      fontSize: FontSizes.xs,
+      fontWeight: "600",
+    },
+    tagButtonTextSelected: {
+      color: UTEQColors.white,
+    },
+    publishButton: {
+      backgroundColor: FEED_THEME.heroSoft,
+    },
+    publishButtonText: {
+      color: UTEQColors.white,
+    },
+    sectionHeader: {
+      marginTop: Spacing.lg,
+      marginHorizontal: Spacing.lg,
+    },
+    sectionTitle: {
+      fontSize: FontSizes.lg,
+      fontWeight: "700",
+      color: colors.primary,
+      marginBottom: Spacing.sm,
+    },
+    officialRow: {
+      paddingHorizontal: Spacing.lg,
+      gap: Spacing.sm,
+    },
+    officialCard: {
+      width: 280,
+      padding: Spacing.md,
+      borderRadius: BorderRadius.lg,
+      backgroundColor: FEED_THEME.officialSoft,
+      borderWidth: 1,
+      borderColor: colors.primarySoftBorder,
+    },
+    postHeaderRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: Spacing.xs,
+    },
+    officialBadge: {
+      backgroundColor: FEED_THEME.official,
+      color: UTEQColors.white,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 4,
+      borderRadius: BorderRadius.full,
+      fontSize: FontSizes.xs,
+      fontWeight: "700",
+    },
+    postDate: {
+      color: colors.textMuted,
+      fontSize: FontSizes.xs,
+    },
+    postTitle: {
+      fontSize: FontSizes.base,
+      fontWeight: "700",
+      color: colors.primary,
+      marginBottom: Spacing.xs,
+    },
+    postBody: {
+      color: colors.text,
+      fontSize: FontSizes.sm,
+      lineHeight: 20,
+    },
+    postSource: {
+      marginTop: Spacing.sm,
+      color: colors.primary,
+      fontSize: FontSizes.xs,
+      fontWeight: "700",
+    },
+    filterRow: {
+      flexDirection: "row",
+      gap: Spacing.xs,
+      marginTop: Spacing.xs,
+    },
+    filterButton: {
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 6,
+      borderRadius: BorderRadius.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    filterButtonSelected: {
+      backgroundColor: FEED_THEME.hero,
+      borderColor: FEED_THEME.hero,
+    },
+    filterButtonText: {
+      fontSize: FontSizes.xs,
+      color: colors.textSecondary,
+      fontWeight: "700",
+    },
+    filterButtonTextSelected: {
+      color: UTEQColors.white,
+    },
+    feedCard: {
+      marginHorizontal: Spacing.lg,
+      marginTop: Spacing.md,
+      padding: Spacing.md,
+      borderRadius: BorderRadius.lg,
+      borderWidth: 1,
+    },
+    feedCardOfficial: {
+      backgroundColor: FEED_THEME.officialSoft,
+      borderColor: colors.primarySoftBorder,
+    },
+    feedCardStudent: {
+      backgroundColor: FEED_THEME.studentSoft,
+      borderColor: colors.accentSoft,
+    },
+    postRoleBadge: {
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 4,
+      borderRadius: BorderRadius.full,
+      fontSize: FontSizes.xs,
+      fontWeight: "700",
+    },
+    postRoleOfficial: {
+      backgroundColor: FEED_THEME.official,
+      color: UTEQColors.white,
+    },
+    postRoleStudent: {
+      backgroundColor: FEED_THEME.accent,
+      color: UTEQColors.white,
+    },
+    feedCardTitle: {
+      fontSize: FontSizes.base,
+      fontWeight: "700",
+      color: colors.text,
+      marginTop: Spacing.xs,
+    },
+    feedCardBody: {
+      marginTop: Spacing.xs,
+      color: colors.text,
+      fontSize: FontSizes.sm,
+      lineHeight: 20,
+    },
+    feedMetaRow: {
+      marginTop: Spacing.sm,
+      flexDirection: "row",
+      justifyContent: "space-between",
+    },
+    authorText: {
+      fontSize: FontSizes.xs,
+      color: colors.textSecondary,
+      fontWeight: "700",
+    },
+    tagText: {
+      fontSize: FontSizes.xs,
+      color: colors.primary,
+      fontWeight: "700",
+    },
+    reactionRow: {
+      marginTop: Spacing.sm,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: Spacing.sm,
+    },
+    reactionText: {
+      fontSize: FontSizes.xs,
+      color: colors.textSecondary,
+    },
+  });
+};

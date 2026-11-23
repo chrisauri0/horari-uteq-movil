@@ -1,33 +1,46 @@
-import { Tabs } from "expo-router";
+import { Tabs, usePathname } from "expo-router";
 import React from "react";
-import { useColorScheme } from "react-native";
+import { Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HapticTab } from "@/components/haptic-tab";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { Colors } from "@/constants/theme";
+import { Shadows } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  // "Más" se ve activa también dentro de TDIS y Justificantes.
+  const moreActive = ["/mas", "/tedis", "/justificantes"].includes(pathname);
+  const bottom = Math.max(insets.bottom, Platform.OS === "android" ? 8 : 4);
 
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? "light"].tint,
-        tabBarInactiveTintColor: Colors[colorScheme ?? "light"].tabIconDefault,
+        tabBarActiveTintColor: colors.tabIconSelected,
+        tabBarInactiveTintColor: colors.tabIconDefault,
         headerShown: false,
         tabBarButton: HapticTab,
+        tabBarHideOnKeyboard: true,
+        sceneStyle: { backgroundColor: colors.background },
         tabBarStyle: {
-          backgroundColor: Colors[colorScheme ?? "light"].background,
-          borderTopColor: Colors[colorScheme ?? "light"].border,
-          borderTopWidth: 1,
-          height: 60,
-          paddingBottom: 8,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: isDark ? 1 : 0,
+          height: 58 + bottom,
+          paddingBottom: bottom,
           paddingTop: 8,
+          ...(isDark ? {} : Shadows.lg),
         },
         tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: "600",
+          fontSize: 10.5,
+          fontWeight: "700",
+          marginTop: 2,
         },
+        tabBarItemStyle: { paddingHorizontal: 0 },
       }}
     >
       <Tabs.Screen
@@ -57,7 +70,6 @@ export default function TabLayout() {
           ),
         }}
       />
-
       <Tabs.Screen
         name="PsicologosScreen"
         options={{
@@ -68,32 +80,20 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="tedis"
+        name="mas"
         options={{
-          title: "TDIS",
+          title: "Más",
+          tabBarInactiveTintColor: moreActive
+            ? colors.tabIconSelected
+            : colors.tabIconDefault,
           tabBarIcon: ({ color }) => (
-            <IconSymbol
-              size={24}
-              name="book.closed.circle.fill"
-              color={color}
-            />
+            <IconSymbol size={24} name="ellipsis.circle.fill" color={color} />
           ),
         }}
       />
-
-      <Tabs.Screen
-        name="justificantes"
-        options={{
-          title: "Justificantes",
-          tabBarIcon: ({ color }) => (
-            <IconSymbol
-              size={24}
-              name="book.closed.circle.fill"
-              color={color}
-            />
-          ),
-        }}
-      />
+      {/* Pantallas accesibles desde "Más": no ocupan lugar en la barra. */}
+      <Tabs.Screen name="tedis" options={{ href: null }} />
+      <Tabs.Screen name="justificantes" options={{ href: null }} />
     </Tabs>
   );
 }

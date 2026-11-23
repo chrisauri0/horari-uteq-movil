@@ -1,20 +1,17 @@
+import { BorderRadius, FontSizes } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import React, { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ClassDetailSheet } from "./ClassDetailSheet";
+import { getScheduleTone, type ScheduleTone } from "./ScheduleCard";
 import {
-    BorderRadius,
-    FontSizes,
-    Shadows,
-    Spacing,
-    UTEQColors,
-} from "@/constants/theme";
-import React, { useRef } from "react";
-import {
-    NativeScrollEvent,
-    NativeSyntheticEvent,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
-import { ScheduleCard } from "./ScheduleCard";
+  deriveDays,
+  deriveHours,
+  mergeSpans,
+  normalizeClass,
+  todayKey,
+  type ClassSpan,
+} from "./scheduleUtils";
 
 // Formato antiguo
 export interface LegacyScheduleData {
@@ -40,323 +37,268 @@ export type ScheduleData = LegacyScheduleData | NewScheduleData;
 
 export interface ScheduleTableProps {
   data: ScheduleData[];
+  /** Si no se pasa, se calculan con los días que traiga el horario (Lun–Vie siempre). */
   days?: string[];
+  /** Si no se pasa, se calcula con las horas que traiga el horario. */
   hours?: number[];
   showGroup?: boolean;
   colorVariant?: "default" | "psicologos";
+  /** Sin borde ni esquinas redondeadas: ocupa todo el ancho de su contenedor. */
+  flat?: boolean;
 }
 
-// Helper function to normalize data
-const normalizeScheduleData = (
-  item: ScheduleData | any,
-): LegacyScheduleData | null => {
-  if (!item) return null;
-
-  if ("start" in item) {
-    // Already in legacy format
-    return item as LegacyScheduleData;
-  }
-  // Convert from new format to legacy format
-  const newItem = item as NewScheduleData;
-
-  // Validar que los campos necesarios existan
-  if (!newItem.dia || !newItem.hora) {
-    console.warn("[WARNING] Invalid clase format:", item);
-    return null;
-  }
-
-  const dayMap: Record<string, string> = {
-    Lunes: "Lun",
-    Martes: "Mar",
-    Miercoles: "Mie",
-    Jueves: "Jue",
-    Viernes: "Vie",
-    Sabado: "Sab",
-    Domingo: "Dom",
-  };
-
-  const hourMatch = newItem.hora.match(/^(\d{1,2}):/);
-  const hour = hourMatch ? parseInt(hourMatch[1]) : 0;
-  const dayAbbr = dayMap[newItem.dia] || "Lun";
-
-  return {
-    start: `${dayAbbr}${hour}`,
-    subj: newItem.materia || "Sin asignar",
-    prof: newItem.profesor || "Sin profesor",
-    room: newItem.salon || "Sin salón",
-    group: newItem.grupo,
-  };
-};
-
-const CELL_WIDTH = 150;
-const HOUR_CELL_WIDTH = 68;
-const ROW_HEIGHT = 90;
+const HOUR_COL = 32;
+const ROW_H = 76;
+const HEADER_H = 40;
+const GAP = 2;
 
 export const ScheduleTable: React.FC<ScheduleTableProps> = ({
   data,
-  days = ["Lun", "Mar", "Mie", "Jue", "Vie"],
-  hours = [17, 18, 19, 20, 21],
+  days,
+  hours,
   showGroup = false,
   colorVariant = "default",
+  flat = false,
 }) => {
+  const { colors, isDark } = useTheme();
+  const [selected, setSelected] = useState<ClassSpan | null>(null);
   const isPsicologos = colorVariant === "psicologos";
-  const palette = {
-    headerBg: isPsicologos ? "#0F766E" : UTEQColors.bluePrimary,
-    headerBorder: isPsicologos ? "#14B8A6" : UTEQColors.blueSecondary,
-    hourHeaderBg: isPsicologos ? "#0D9488" : UTEQColors.blueSecondary,
-    hourColumnBg: isPsicologos ? "#F0FDFA" : UTEQColors.gray50,
-    cardBg: isPsicologos ? "#CCFBF1" : UTEQColors.blueLightest,
-    cardBorder: isPsicologos ? "#5EEAD4" : UTEQColors.blueLighter,
-    hourText: isPsicologos ? "#115E59" : UTEQColors.textPrimary,
-  };
+  const tone: ScheduleTone = isPsicologos ? "teal" : "auto";
+  const accent = isPsicologos ? colors.tealStrong : colors.primaryStrong;
+  const todayBg = isPsicologos ? colors.tealSoft : colors.primarySoft;
 
-  // Crear matriz vacía
-  const matrix: Record<number, Record<string, LegacyScheduleData | null>> = {};
-  hours.forEach((h) => {
-    matrix[h] = {};
-    days.forEach((d) => (matrix[h][d] = null));
-  });
+  const items = useMemo(
+    () =>
+      (data ?? [])
+        .map((d) => normalizeClass(d))
+        .filter((c): c is NonNullable<typeof c> => !!c),
+    [data],
+  );
 
-  // Llenar la matriz con las materias (normalizando si es necesario)
-  data.forEach((c) => {
-    const normalized = normalizeScheduleData(c);
-    if (!normalized) return; // Skip invalid items
+  const dayList = days ?? deriveDays(items);
+  const hourList = hours ?? deriveHours(items);
+  const firstHour = hourList[0];
+  const lastHour = hourList[hourList.length - 1];
+  const today = todayKey();
 
-    const slot = normalized.start; // Ejemplo: "Lun18"
-    if (!slot) return; // Skip if no start time
+  // Bloques por día (ya fusionando horas seguidas de la misma materia).
+  const columns = useMemo(
+    () =>
+      dayList.map((d) => {
+        const spans = mergeSpans(
+          items.filter(
+            (i) => i.day === d && i.hour >= firstHour && i.hour <= lastHour,
+          ),
+        );
+        return { day: d, spans };
+      }),
+    [items, dayList, firstHour, lastHour],
+  );
 
-    const dia = slot.slice(0, 3);
-    const hora = parseInt(slot.slice(3));
-    if (matrix[hora] && matrix[hora][dia] !== undefined) {
-      matrix[hora][dia] = normalized;
-    }
-  });
-
-  // Referencias para sincronizar scroll vertical
-  const hourScrollRef = useRef<ScrollView>(null);
-  const tableScrollRef = useRef<ScrollView>(null);
-  const isSyncing = useRef(false);
-
-  const onHourScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (isSyncing.current) return;
-    isSyncing.current = true;
-    tableScrollRef.current?.scrollTo({
-      y: e.nativeEvent.contentOffset.y,
-      animated: false,
-    });
-    setTimeout(() => {
-      isSyncing.current = false;
-    }, 10);
-  };
-  const onTableScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (isSyncing.current) return;
-    isSyncing.current = true;
-    hourScrollRef.current?.scrollTo({
-      y: e.nativeEvent.contentOffset.y,
-      animated: false,
-    });
-    setTimeout(() => {
-      isSyncing.current = false;
-    }, 10);
-  };
+  const bodyHeight = hourList.length * ROW_H;
 
   return (
-    <View style={styles.stickyContainer}>
-      {/* Columna fija de horas */}
-      <View
-        style={[
-          styles.stickyHourColumn,
-          { backgroundColor: palette.hourColumnBg },
-        ]}
-      >
-        {/* Header hora */}
-        <View
-          style={[
-            styles.headerCell,
-            styles.hourHeaderCell,
-            {
-              height: 40,
-              backgroundColor: palette.hourHeaderBg,
-              borderRightColor: palette.headerBorder,
-            },
-          ]}
-        >
-          <Text style={styles.headerText}>Hora</Text>
-        </View>
-        <ScrollView
-          ref={hourScrollRef}
-          scrollEnabled={true}
-          showsVerticalScrollIndicator={false}
-          onScroll={onHourScroll}
-          scrollEventThrottle={16}
-          style={{ flex: 1 }}
-        >
-          {hours.map((h) => (
-            <View
-              key={h}
-              style={[
-                styles.hourCell,
-                { height: ROW_HEIGHT, backgroundColor: palette.hourColumnBg },
-              ]}
-            >
-              <Text style={[styles.hourText, { color: palette.hourText }]}>
-                {h}:00
+    <View
+      style={[
+        styles.container,
+        !flat && {
+          borderRadius: BorderRadius.xl,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.surface,
+          overflow: "hidden",
+        },
+      ]}
+    >
+      {/* Encabezado de días */}
+      <View style={[styles.headerRow, { borderBottomColor: colors.border }]}>
+        <View style={{ width: HOUR_COL }} />
+        {columns.map(({ day }) => {
+          const isToday = day === today;
+          return (
+            <View key={day} style={styles.headerCell}>
+              <View
+                style={[styles.dayPill, isToday && { backgroundColor: accent }]}
+              >
+                <Text
+                  maxFontSizeMultiplier={1.1}
+                  style={[
+                    styles.dayText,
+                    { color: isToday ? "#FFFFFF" : colors.textSecondary },
+                  ]}
+                >
+                  {day}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Cuerpo */}
+      <View style={[styles.body, { height: bodyHeight }]}>
+        {/* Líneas de hora */}
+        {hourList.map((h, i) => (
+          <View
+            key={`line-${h}`}
+            pointerEvents="none"
+            style={[
+              styles.line,
+              { top: i * ROW_H, backgroundColor: colors.border },
+            ]}
+          />
+        ))}
+
+        {/* Columna de horas */}
+        <View style={{ width: HOUR_COL }}>
+          {hourList.map((h) => (
+            <View key={h} style={styles.hourCell}>
+              <Text
+                maxFontSizeMultiplier={1.1}
+                style={[styles.hourText, { color: colors.textMuted }]}
+              >
+                {h}
               </Text>
             </View>
           ))}
-        </ScrollView>
-      </View>
-      {/* Tabla scrollable */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flex: 1 }}
-      >
-        <View>
-          {/* Encabezado */}
-          <View
-            style={[styles.headerRow, { backgroundColor: palette.headerBg }]}
-          >
-            {days.map((d) => (
-              <View
-                key={d}
-                style={[
-                  styles.headerCell,
-                  { borderRightColor: palette.headerBorder },
+        </View>
+
+        {/* Columnas de días */}
+        {columns.map(({ day, spans }) => {
+          const isToday = day === today;
+          const nodes: React.ReactNode[] = [];
+          let h = firstHour;
+          while (h <= lastHour) {
+            const block = spans.find((s) => s.hour === h);
+            if (!block) {
+              nodes.push(<View key={`e-${h}`} style={{ height: ROW_H }} />);
+              h += 1;
+              continue;
+            }
+            const t = getScheduleTone(block.subj, tone, isDark);
+            nodes.push(
+              <Pressable
+                key={`b-${h}`}
+                onPress={() => setSelected(block)}
+                accessibilityRole="button"
+                accessibilityLabel={`${block.subj}. ${block.room}. Toca para ver detalles`}
+                style={({ pressed }) => [
+                  styles.block,
+                  {
+                    height: block.span * ROW_H - GAP * 2,
+                    backgroundColor: t.bg,
+                    borderColor: t.border,
+                    borderLeftColor: t.bar,
+                    opacity: pressed ? 0.75 : 1,
+                  },
                 ]}
               >
-                <Text style={styles.headerText}>{d}</Text>
-              </View>
-            ))}
-          </View>
-          {/* Filas */}
-          <ScrollView
-            ref={tableScrollRef}
-            scrollEnabled={true}
-            showsVerticalScrollIndicator={false}
-            onScroll={onTableScroll}
-            scrollEventThrottle={16}
-            style={{ flex: 1 }}
-          >
-            {hours.map((h) => (
-              <View key={h} style={styles.row}>
-                {days.map((d) => {
-                  const c = matrix[h][d];
-                  return (
-                    <View key={d} style={styles.cell}>
-                      {c ? (
-                        <ScheduleCard
-                          subject={c.subj}
-                          professor={c.prof}
-                          room={c.room}
-                          group={showGroup ? c.group : undefined}
-                          style={{
-                            backgroundColor: palette.cardBg,
-                            borderColor: palette.cardBorder,
-                          }}
-                        />
-                      ) : (
-                        <ScheduleCard
-                          variant="empty"
-                          subject=""
-                          professor=""
-                          room=""
-                        />
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      </ScrollView>
+                <Text
+                  maxFontSizeMultiplier={1.1}
+                  numberOfLines={Math.min(3 * block.span, 7)}
+                  style={[styles.subj, { color: colors.text }]}
+                >
+                  {block.subj}
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={1.1}
+                  numberOfLines={1}
+                  style={[styles.room, { color: colors.textSecondary }]}
+                >
+                  {block.room}
+                </Text>
+              </Pressable>,
+            );
+            h += block.span;
+          }
+          return (
+            <View
+              key={day}
+              style={[styles.dayCol, isToday && { backgroundColor: todayBg }]}
+            >
+              {nodes}
+            </View>
+          );
+        })}
+      </View>
+
+      <ClassDetailSheet
+        item={selected}
+        onClose={() => setSelected(null)}
+        tone={tone}
+        showGroup={showGroup}
+        profLabel={isPsicologos ? "Psicólogo(a)" : "Profesor"}
+        roomLabel={isPsicologos ? "Correo" : "Salón"}
+      />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  stickyContainer: {
-    flexDirection: "row",
+  container: {
     width: "100%",
-    borderRadius: BorderRadius.lg,
-    overflow: "hidden",
-    backgroundColor: UTEQColors.white,
-    ...Shadows.md,
-    marginVertical: Spacing.sm,
-    minWidth: "100%",
-  },
-  stickyHourColumn: {
-    width: HOUR_CELL_WIDTH,
-    backgroundColor: UTEQColors.gray50,
-    zIndex: 2,
-    borderRightWidth: 1,
-    borderRightColor: UTEQColors.gray200,
   },
   headerRow: {
     flexDirection: "row",
-    backgroundColor: UTEQColors.bluePrimary,
-    height: 40,
-  },
-  row: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: UTEQColors.gray200,
-    alignItems: "stretch",
-    flexWrap: "nowrap",
-    minHeight: ROW_HEIGHT,
-    height: ROW_HEIGHT,
-    maxHeight: ROW_HEIGHT,
-    overflow: "hidden",
+    height: HEADER_H,
+    alignItems: "center",
+    borderBottomWidth: 1,
   },
   headerCell: {
     flex: 1,
-    minWidth: CELL_WIDTH,
-    maxWidth: CELL_WIDTH,
-    width: CELL_WIDTH,
-    padding: Spacing.sm,
     alignItems: "center",
     justifyContent: "center",
-    borderRightWidth: 1,
-    borderRightColor: UTEQColors.blueSecondary,
   },
-  hourHeaderCell: {
-    minWidth: HOUR_CELL_WIDTH,
-    maxWidth: HOUR_CELL_WIDTH,
-    width: HOUR_CELL_WIDTH,
-    backgroundColor: UTEQColors.blueSecondary,
+  dayPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.full,
   },
-  headerText: {
-    fontWeight: "700",
+  dayText: {
     fontSize: FontSizes.sm,
-    color: UTEQColors.white,
-    textAlign: "center",
+    fontWeight: "800",
+    letterSpacing: 0.3,
   },
-  cell: {
-    flex: 1,
-    minWidth: CELL_WIDTH,
-    maxWidth: CELL_WIDTH,
-    width: CELL_WIDTH,
-    height: "100%",
-    maxHeight: 120,
-    padding: 4,
-    borderRightWidth: 1,
-    borderRightColor: UTEQColors.gray200,
-    justifyContent: "center",
-    alignItems: "center",
-    overflow: "hidden",
+  body: {
+    flexDirection: "row",
+  },
+  line: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
   },
   hourCell: {
-    minWidth: HOUR_CELL_WIDTH,
-    maxWidth: HOUR_CELL_WIDTH,
-    width: HOUR_CELL_WIDTH,
-    backgroundColor: UTEQColors.gray50,
-    justifyContent: "center",
+    height: ROW_H,
     alignItems: "center",
+    paddingTop: 6,
   },
   hourText: {
-    fontWeight: "600",
-    fontSize: FontSizes.sm,
-    color: UTEQColors.textPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  dayCol: {
+    flex: 1,
+  },
+  block: {
+    marginHorizontal: GAP,
+    marginVertical: GAP,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    justifyContent: "space-between",
+    overflow: "hidden",
+  },
+  subj: {
+    fontSize: 10.5,
+    lineHeight: 13,
+    fontWeight: "700",
+  },
+  room: {
+    fontSize: 10,
+    fontWeight: "800",
+    marginTop: 2,
   },
 });

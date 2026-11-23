@@ -1,24 +1,34 @@
+import type { ThemeColors } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 // screens/TDIScreen.tsx
 import { subirEvidenciaDrive } from "@/services/driveUpload";
 import { tdiApi } from "@/services/tdiApi";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
-import React, { useCallback, useEffect, useState } from "react";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
+  Text as RNText,
   TextInput,
+  type TextProps,
   TouchableOpacity,
   View,
 } from "react-native";
+
+// Text con color por defecto del tema (evita texto negro sobre fondo oscuro).
+const Text = ({ style, ...rest }: TextProps) => {
+  const { colors } = useTheme();
+  return <RNText {...rest} style={[{ color: colors.text }, style]} />;
+};
 
 // ─── Tipos ─────────────────────────────────────────────────────────────────
 
@@ -42,7 +52,7 @@ interface TDI {
   tipo: "interna" | "externa";
   horasRequeridas: number;
   nivelDeImpacto: NivelImpacto;
-  tdisporGanar: number;
+  tdisPorGanar: number;
   competencias: string;
   evidencias: string;
   observaciones: string;
@@ -80,10 +90,10 @@ const NIVEL_LABELS: Record<NivelImpacto, string> = {
 };
 
 const EJE_COLORS: Record<EjeCategoria, string> = {
-  "Identidad Personal": "#6C63FF",
-  "Entorno Social": "#F59E0B",
-  "Entorno Físico": "#10B981",
-  Trascendencia: "#EF4444",
+  "Identidad Personal": "#2563EB",
+  "Entorno Social": "#F97316",
+  "Entorno Físico": "#0D9488",
+  Trascendencia: "#4F46E5",
 };
 
 const EJES: EjeCategoria[] = [
@@ -97,9 +107,9 @@ const ESTADO_CONFIG: Record<
   EstadoSolicitud,
   { color: string; bg: string; emoji: string }
 > = {
-  Pendiente: { color: "#F59E0B", bg: "#FEF3C7", emoji: "⏳" },
-  Aprobada: { color: "#10B981", bg: "#D1FAE5", emoji: "✅" },
-  Rechazada: { color: "#EF4444", bg: "#FEE2E2", emoji: "❌" },
+  Pendiente: { color: "#D97706", bg: "#D9770626", emoji: "⏳" },
+  Aprobada: { color: "#16A34A", bg: "#16A34A26", emoji: "✅" },
+  Rechazada: { color: "#DC2626", bg: "#DC262626", emoji: "❌" },
 };
 
 // 👇 Formulario actualizado: agregamos matricula + contacto externo,
@@ -122,16 +132,20 @@ const FORM_INICIAL = {
 
 // ─── Subcomponentes ─────────────────────────────────────────────────────────
 
-const Badge = ({ label, color }: { label: string; color: string }) => (
-  <View
-    style={[
-      styles.badge,
-      { backgroundColor: color + "22", borderColor: color },
-    ]}
-  >
-    <Text style={[styles.badgeText, { color }]}>{label}</Text>
-  </View>
-);
+const Badge = ({ label, color }: { label: string; color: string }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View
+      style={[
+        styles.badge,
+        { backgroundColor: color + "22", borderColor: color },
+      ]}
+    >
+      <Text style={[styles.badgeText, { color }]}>{label}</Text>
+    </View>
+  );
+};
 
 const CupoBar = ({
   actual,
@@ -140,6 +154,8 @@ const CupoBar = ({
   actual: number;
   maximo: number | null;
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   // cupo_maximo es nullable en el backend -> null significa cupo ilimitado
   if (maximo === null) {
     return (
@@ -159,12 +175,12 @@ const CupoBar = ({
             styles.cupoBarFill,
             {
               width: `${pct * 100}%` as any,
-              backgroundColor: lleno ? "#EF4444" : "#6C63FF",
+              backgroundColor: lleno ? colors.error : colors.primaryStrong,
             },
           ]}
         />
       </View>
-      <Text style={[styles.cupoText, lleno && { color: "#EF4444" }]}>
+      <Text style={[styles.cupoText, lleno && { color: colors.error }]}>
         {lleno ? "Cupo lleno" : `${actual}/${maximo} inscritos`}
       </Text>
     </View>
@@ -174,6 +190,8 @@ const CupoBar = ({
 // ─── Pantalla principal ──────────────────────────────────────────────────────
 
 export default function TDIScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [tabActivo, setTabActivo] = useState<"catalogo" | "mis-solicitudes">(
     "catalogo",
   );
@@ -502,7 +520,7 @@ export default function TDIScreen() {
           errores[campo] && styles.campoError,
         ]}
         placeholder={placeholder}
-        placeholderTextColor="#9CA3AF"
+        placeholderTextColor={colors.placeholder}
         multiline={multiline}
         numberOfLines={multiline ? 3 : 1}
         textAlignVertical={multiline ? "top" : "center"}
@@ -548,7 +566,9 @@ export default function TDIScreen() {
               <View
                 style={[styles.miniEstado, { backgroundColor: "#6C63FF22" }]}
               >
-                <Text style={[styles.miniEstadoText, { color: "#6C63FF" }]}>
+                <Text
+                  style={[styles.miniEstadoText, { color: colors.primary }]}
+                >
                   Inscrito
                 </Text>
               </View>
@@ -557,7 +577,9 @@ export default function TDIScreen() {
               <View
                 style={[styles.miniEstado, { backgroundColor: "#10B98122" }]}
               >
-                <Text style={[styles.miniEstadoText, { color: "#10B981" }]}>
+                <Text
+                  style={[styles.miniEstadoText, { color: colors.success }]}
+                >
                   ✅ Enviado
                 </Text>
               </View>
@@ -568,7 +590,7 @@ export default function TDIScreen() {
             <Text style={styles.metaItem}>📅 {tdi.fecha ?? "Por definir"}</Text>
             <Text style={styles.metaItem}>📍 {tdi.lugar ?? "Por definir"}</Text>
             <Text style={styles.metaItem}>
-              ⏱ {tdi.horasRequeridas}h · 🏅 {tdi.tdisporGanar} TDI's
+              ⏱ {tdi.horasRequeridas}h · 🏅 {tdi.tdisPorGanar} TDI's
             </Text>
           </View>
 
@@ -579,7 +601,7 @@ export default function TDIScreen() {
               <Badge label={NIVEL_LABELS[tdi.nivelDeImpacto]} color={color} />
               <Badge
                 label={tdi.tipo === "interna" ? "Interna" : "Externa"}
-                color={tdi.tipo === "interna" ? "#6C63FF" : "#F59E0B"}
+                color={tdi.tipo === "interna" ? colors.primary : colors.warning}
               />
             </View>
 
@@ -587,13 +609,13 @@ export default function TDIScreen() {
               <View
                 style={[styles.btnAccion, { backgroundColor: "#10B98122" }]}
               >
-                <Text style={[styles.btnAccionText, { color: "#10B981" }]}>
+                <Text style={[styles.btnAccionText, { color: colors.success }]}>
                   En revisión
                 </Text>
               </View>
             ) : estado === "inscrito" ? (
               <TouchableOpacity
-                style={[styles.btnAccion, { backgroundColor: "#F59E0B" }]}
+                style={[styles.btnAccion, { backgroundColor: colors.warning }]}
                 onPress={() => abrirModalEvidencia(tdi)}
               >
                 <Text style={styles.btnAccionText}>📤 Evidencia</Text>
@@ -602,7 +624,7 @@ export default function TDIScreen() {
               <View
                 style={[
                   styles.btnAccion,
-                  lleno && { backgroundColor: "#D1D5DB" },
+                  lleno && { backgroundColor: colors.border },
                 ]}
               >
                 <Text style={styles.btnAccionText}>
@@ -620,7 +642,7 @@ export default function TDIScreen() {
 
   const renderCardSolicitud = ({ item: sol }: { item: SolicitudPropia }) => {
     const cfg = ESTADO_CONFIG[sol.estado];
-    const ejeColor = EJE_COLORS[sol.eje] ?? "#6C63FF";
+    const ejeColor = EJE_COLORS[sol.eje] ?? "#2563EB";
     return (
       <TouchableOpacity
         style={styles.card}
@@ -661,7 +683,10 @@ export default function TDIScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8F9FF" />
+      <StatusBar
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={colors.background}
+      />
 
       <View style={styles.header}>
         <View>
@@ -679,8 +704,8 @@ export default function TDIScreen() {
       <View style={styles.tabs}>
         {(
           [
-            ["catalogo", "🗂 Catálogo"],
-            ["mis-solicitudes", "📋 Mis solicitudes"],
+            ["catalogo", "Catálogo"],
+            ["mis-solicitudes", "Mis solicitudes"],
           ] as const
         ).map(([key, label]) => (
           <TouchableOpacity
@@ -712,11 +737,16 @@ export default function TDIScreen() {
       {tabActivo === "catalogo" && (
         <>
           <View style={styles.searchBox}>
-            <Text style={styles.searchIcon}>🔍</Text>
+            <IconSymbol
+              size={20}
+              name="magnifyingglass"
+              color={colors.textMuted}
+              style={{ marginRight: 8 }}
+            />
             <TextInput
               style={styles.searchInput}
               placeholder="Buscar actividades..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.placeholder}
               value={busqueda}
               onChangeText={setBusqueda}
             />
@@ -725,12 +755,15 @@ export default function TDIScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.filtrosWrap}
             contentContainerStyle={styles.filtrosScroll}
           >
             {(["Todos", ...EJES] as const).map((eje) => {
               const activo = ejeActivo === eje;
               const color =
-                eje === "Todos" ? "#6C63FF" : EJE_COLORS[eje as EjeCategoria];
+                eje === "Todos"
+                  ? colors.primaryStrong
+                  : EJE_COLORS[eje as EjeCategoria];
               return (
                 <TouchableOpacity
                   key={eje}
@@ -760,10 +793,24 @@ export default function TDIScreen() {
             onRefresh={cargarCatalogo}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Text style={styles.emptyEmoji}>🔎</Text>
                 <Text style={styles.emptyText}>
-                  {cargandoCatalogo ? "Cargando..." : "Sin resultados"}
+                  {cargandoCatalogo
+                    ? "Cargando..."
+                    : busqueda || ejeActivo !== "Todos"
+                      ? "Sin resultados"
+                      : "Aún no hay actividades disponibles"}
                 </Text>
+                {!cargandoCatalogo && (busqueda || ejeActivo !== "Todos") ? (
+                  <TouchableOpacity
+                    style={styles.clearBtn}
+                    onPress={() => {
+                      setBusqueda("");
+                      setEjeActivo("Todos");
+                    }}
+                  >
+                    <Text style={styles.clearBtnText}>Quitar filtros</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             }
           />
@@ -791,7 +838,6 @@ export default function TDIScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Text style={styles.emptyEmoji}>📭</Text>
               <Text style={styles.emptyText}>
                 {cargandoSolicitudes
                   ? "Cargando..."
@@ -860,7 +906,7 @@ export default function TDIScreen() {
                             lbl: "Duración",
                           },
                           {
-                            num: `${tdiSeleccionado.tdisporGanar}`,
+                            num: `${tdiSeleccionado.tdisPorGanar}`,
                             lbl: "TDI's",
                           },
                           {
@@ -937,7 +983,7 @@ export default function TDIScreen() {
                             <View
                               style={[
                                 styles.btnPrimario,
-                                { backgroundColor: "#10B981" },
+                                { backgroundColor: colors.success },
                               ]}
                             >
                               <Text style={styles.btnPrimarioText}>
@@ -947,7 +993,7 @@ export default function TDIScreen() {
                             <TouchableOpacity
                               style={[
                                 styles.btnPrimario,
-                                { backgroundColor: "#F59E0B" },
+                                { backgroundColor: colors.warning },
                               ]}
                               onPress={() =>
                                 abrirModalEvidencia(tdiSeleccionado)
@@ -962,7 +1008,7 @@ export default function TDIScreen() {
                           <View
                             style={[
                               styles.btnPrimario,
-                              { backgroundColor: "#10B981" },
+                              { backgroundColor: colors.success },
                             ]}
                           >
                             <Text style={styles.btnPrimarioText}>
@@ -973,7 +1019,7 @@ export default function TDIScreen() {
                           <View
                             style={[
                               styles.btnPrimario,
-                              { backgroundColor: "#D1D5DB" },
+                              { backgroundColor: colors.border },
                             ]}
                           >
                             <Text style={styles.btnPrimarioText}>
@@ -1015,7 +1061,7 @@ export default function TDIScreen() {
               <View
                 style={[
                   styles.modalHeaderColor,
-                  { backgroundColor: "#F59E0B" },
+                  { backgroundColor: colors.warning },
                 ]}
               >
                 <TouchableOpacity
@@ -1058,7 +1104,7 @@ export default function TDIScreen() {
                   <TextInput
                     style={[styles.campoInput, styles.campoTextarea]}
                     placeholder="Describe brevemente tu participación en la actividad..."
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.placeholder}
                     multiline
                     numberOfLines={4}
                     textAlignVertical="top"
@@ -1070,7 +1116,7 @@ export default function TDIScreen() {
                 <TouchableOpacity
                   style={[
                     styles.btnPrimario,
-                    { backgroundColor: "#F59E0B" },
+                    { backgroundColor: colors.warning },
                     subiendoEvidencia && { opacity: 0.7 },
                   ]}
                   onPress={handleSubirEvidencia}
@@ -1100,7 +1146,7 @@ export default function TDIScreen() {
             {solicitudVista &&
               (() => {
                 const cfg = ESTADO_CONFIG[solicitudVista.estado];
-                const ejeColor = EJE_COLORS[solicitudVista.eje] ?? "#6C63FF";
+                const ejeColor = EJE_COLORS[solicitudVista.eje] ?? "#2563EB";
                 return (
                   <>
                     <View
@@ -1256,7 +1302,7 @@ export default function TDIScreen() {
               <View
                 style={[
                   styles.modalHeaderColor,
-                  { backgroundColor: "#6C63FF" },
+                  { backgroundColor: colors.primaryStrong },
                 ]}
               >
                 <TouchableOpacity
@@ -1424,295 +1470,325 @@ export default function TDIScreen() {
 
 // ─── Estilos ─────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F8F9FF" },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
-  },
-  headerTitle: { fontSize: 24, fontWeight: "800", color: "#1E1B4B" },
-  headerSub: { fontSize: 13, color: "#6B7280", marginTop: 2 },
-  btnNuevaSolicitud: {
-    backgroundColor: "#6C63FF",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  btnNuevaSolicitudText: { color: "#fff", fontWeight: "700", fontSize: 14 },
-  tabs: {
-    flexDirection: "row",
-    marginHorizontal: 20,
-    marginBottom: 12,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 14,
-    padding: 4,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
-    borderRadius: 11,
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 6,
-  },
-  tabActivo: {
-    backgroundColor: "#fff",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  tabText: { fontSize: 13, fontWeight: "600", color: "#6B7280" },
-  tabTextActivo: { color: "#1E1B4B" },
-  tabBadge: {
-    backgroundColor: "#EF4444",
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4,
-  },
-  tabBadgeText: { color: "#fff", fontSize: 10, fontWeight: "800" },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    marginHorizontal: 20,
-    marginBottom: 10,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    elevation: 2,
-  },
-  searchIcon: { fontSize: 16, marginRight: 8 },
-  searchInput: { flex: 1, height: 44, fontSize: 15, color: "#1F2937" },
-  filtrosScroll: { paddingHorizontal: 20, paddingBottom: 10, gap: 8 },
-  filtroChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: "#F3F4F6",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    marginRight: 8,
-  },
-  filtroText: { fontSize: 13, fontWeight: "600", color: "#4B5563" },
-  lista: { paddingHorizontal: 20, paddingBottom: 30 },
-  btnProponerLarge: {
-    borderWidth: 2,
-    borderColor: "#6C63FF",
-    borderStyle: "dashed",
-    borderRadius: 14,
-    padding: 16,
-    alignItems: "center",
-    marginBottom: 16,
-    backgroundColor: "#F5F3FF",
-  },
-  btnProponerLargeText: { color: "#6C63FF", fontWeight: "700", fontSize: 15 },
-  card: {
-    flexDirection: "row",
-    backgroundColor: "#fff",
-    borderRadius: 18,
-    marginBottom: 14,
-    overflow: "hidden",
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.07,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  cardAccent: { width: 6 },
-  cardBody: { flex: 1, padding: 14 },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 8,
-  },
-  cardEmoji: { fontSize: 28, marginRight: 10, marginTop: 2 },
-  cardNombre: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#1E1B4B",
-    lineHeight: 21,
-    flex: 1,
-  },
-  cardEje: { fontSize: 12, color: "#6B7280", marginTop: 2 },
-  miniEstado: {
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginLeft: 6,
-  },
-  miniEstadoText: { fontSize: 11, fontWeight: "700" },
-  metaItem: { fontSize: 12, color: "#4B5563", marginBottom: 2 },
-  cardFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 10,
-  },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  badgeText: { fontSize: 11, fontWeight: "600" },
-  btnAccion: {
-    backgroundColor: "#6C63FF",
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  btnAccionText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  cupoContainer: { marginVertical: 6 },
-  cupoBarBg: {
-    height: 6,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 3,
-    overflow: "hidden",
-    marginBottom: 4,
-  },
-  cupoBarFill: { height: "100%", borderRadius: 3 },
-  cupoText: { fontSize: 11, color: "#6B7280" },
-  emptyState: { alignItems: "center", paddingTop: 60 },
-  emptyEmoji: { fontSize: 40, marginBottom: 12 },
-  emptyText: { fontSize: 16, color: "#6B7280" },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "#00000066",
-    justifyContent: "flex-end",
-  },
-  modalCard: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: "92%",
-    overflow: "hidden",
-  },
-  modalHeaderColor: { padding: 24, paddingTop: 20, alignItems: "center" },
-  modalClose: { position: "absolute", top: 16, right: 20 },
-  modalCloseText: { color: "#fff", fontSize: 20, fontWeight: "700" },
-  modalEmoji: { fontSize: 44, marginBottom: 8 },
-  modalTitulo: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#fff",
-    textAlign: "center",
-  },
-  modalEje: {
-    fontSize: 13,
-    color: "#ffffffcc",
-    marginTop: 4,
-    textAlign: "center",
-  },
-  modalBody: { padding: 20 },
-  estadoPill: {
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  estadoPillText: { fontSize: 14, fontWeight: "700" },
-  statsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    backgroundColor: "#F8F9FF",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 20,
-  },
-  statBox: { alignItems: "center" },
-  statNum: { fontSize: 22, fontWeight: "800", color: "#1E1B4B" },
-  statLbl: { fontSize: 11, color: "#6B7280", marginTop: 2 },
-  seccion: { marginBottom: 16 },
-  seccionTitulo: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E1B4B",
-    marginBottom: 6,
-  },
-  seccionTexto: { fontSize: 14, color: "#4B5563", lineHeight: 21 },
-  seccionSub: { fontSize: 13, color: "#6B7280", marginTop: 3 },
-  infoEstado: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    padding: 14,
-    marginTop: 8,
-    marginBottom: 8,
-  },
-  infoEstadoText: { fontSize: 14, lineHeight: 21, fontWeight: "500" },
-  btnPrimario: {
-    backgroundColor: "#6C63FF",
-    borderRadius: 16,
-    paddingVertical: 16,
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  btnPrimarioText: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  uploadZone: {
-    borderWidth: 2,
-    borderColor: "#E5E7EB",
-    borderStyle: "dashed",
-    borderRadius: 14,
-    padding: 24,
-    alignItems: "center",
-    marginBottom: 16,
-    backgroundColor: "#F8F9FF",
-  },
-  uploadIcon: { fontSize: 32, marginBottom: 8 },
-  uploadText: { fontSize: 15, fontWeight: "600", color: "#4B5563" },
-  uploadSub: { fontSize: 12, color: "#9CA3AF", marginTop: 4 },
-  avisoBox: {
-    backgroundColor: "#EEF2FF",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 20,
-    borderLeftWidth: 4,
-    borderLeftColor: "#6C63FF",
-  },
-  avisoText: { fontSize: 13, color: "#4338CA", lineHeight: 19 },
-  campoGroup: { marginBottom: 16 },
-  campoLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#374151",
-    marginBottom: 6,
-  },
-  campoInput: {
-    backgroundColor: "#F9FAFB",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: "#1F2937",
-  },
-  campoTextarea: { minHeight: 80, textAlignVertical: "top" },
-  campoError: { borderColor: "#EF4444", backgroundColor: "#FFF1F2" },
-  errorText: { color: "#EF4444", fontSize: 12, marginTop: 4 },
-  ejeSelector: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  ejeOpcion: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: "#E5E7EB",
-    backgroundColor: "#F9FAFB",
-    width: "47%",
-  },
-  ejeOpcionText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#4B5563",
-    textAlign: "center",
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.background },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 20,
+      paddingTop: 16,
+      paddingBottom: 12,
+    },
+    headerTitle: { fontSize: 24, fontWeight: "800", color: colors.text },
+    headerSub: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+    btnNuevaSolicitud: {
+      backgroundColor: colors.primaryStrong,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 20,
+    },
+    btnNuevaSolicitudText: { color: "#fff", fontWeight: "700", fontSize: 14 },
+    tabs: {
+      flexDirection: "row",
+      marginHorizontal: 20,
+      marginBottom: 12,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 14,
+      padding: 4,
+    },
+    tab: {
+      flex: 1,
+      paddingVertical: 10,
+      alignItems: "center",
+      borderRadius: 11,
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 6,
+    },
+    tabActivo: {
+      backgroundColor: colors.surface,
+      elevation: 2,
+      shadowColor: "#000",
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
+    },
+    tabText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
+    tabTextActivo: { color: colors.text },
+    tabBadge: {
+      backgroundColor: colors.error,
+      borderRadius: 10,
+      minWidth: 18,
+      height: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 4,
+    },
+    tabBadgeText: { color: "#fff", fontSize: 10, fontWeight: "800" },
+    searchBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      marginHorizontal: 20,
+      marginBottom: 10,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      elevation: 2,
+    },
+    searchIcon: { fontSize: 16, marginRight: 8 },
+    searchInput: { flex: 1, height: 44, fontSize: 15, color: colors.text },
+    filtrosWrap: { flexGrow: 0, flexShrink: 0 },
+    filtrosScroll: {
+      paddingHorizontal: 20,
+      paddingBottom: 10,
+      gap: 8,
+      alignItems: "center",
+    },
+    filtroChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filtroText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    lista: { paddingHorizontal: 20, paddingBottom: 30 },
+    btnProponerLarge: {
+      borderWidth: 2,
+      borderColor: colors.primary,
+      borderStyle: "dashed",
+      borderRadius: 14,
+      padding: 16,
+      alignItems: "center",
+      marginBottom: 16,
+      backgroundColor: colors.primarySoft,
+    },
+    btnProponerLargeText: {
+      color: colors.primary,
+      fontWeight: "700",
+      fontSize: 15,
+    },
+    card: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      marginBottom: 14,
+      overflow: "hidden",
+      elevation: 3,
+      shadowColor: "#000",
+      shadowOpacity: 0.07,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+    },
+    cardAccent: { width: 6 },
+    cardBody: { flex: 1, padding: 14 },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 8,
+    },
+    cardEmoji: { fontSize: 28, marginRight: 10, marginTop: 2 },
+    cardNombre: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+      lineHeight: 21,
+      flex: 1,
+    },
+    cardEje: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    miniEstado: {
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      marginLeft: 6,
+    },
+    miniEstadoText: { fontSize: 11, fontWeight: "700" },
+    metaItem: { fontSize: 12, color: colors.textSecondary, marginBottom: 2 },
+    cardFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginTop: 10,
+    },
+    badge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      borderWidth: 1,
+    },
+    badgeText: { fontSize: 11, fontWeight: "600" },
+    btnAccion: {
+      backgroundColor: colors.primaryStrong,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 10,
+    },
+    btnAccionText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+    cupoContainer: { marginVertical: 6 },
+    cupoBarBg: {
+      height: 6,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 3,
+      overflow: "hidden",
+      marginBottom: 4,
+    },
+    cupoBarFill: { height: "100%", borderRadius: 3 },
+    cupoText: { fontSize: 11, color: colors.textMuted },
+    emptyState: { alignItems: "center", paddingTop: 60 },
+    clearBtn: {
+      marginTop: 14,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+      borderRadius: 20,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primarySoftBorder,
+    },
+    clearBtnText: { color: colors.primary, fontWeight: "700", fontSize: 14 },
+    emptyText: { fontSize: 16, color: colors.textMuted },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "#00000066",
+      justifyContent: "flex-end",
+    },
+    modalCard: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      maxHeight: "92%",
+      overflow: "hidden",
+    },
+    modalHeaderColor: { padding: 24, paddingTop: 20, alignItems: "center" },
+    modalClose: { position: "absolute", top: 16, right: 20 },
+    modalCloseText: { color: "#fff", fontSize: 20, fontWeight: "700" },
+    modalEmoji: { fontSize: 44, marginBottom: 8 },
+    modalTitulo: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: "#fff",
+      textAlign: "center",
+    },
+    modalEje: {
+      fontSize: 13,
+      color: "#ffffffcc",
+      marginTop: 4,
+      textAlign: "center",
+    },
+    modalBody: { padding: 20 },
+    estadoPill: {
+      marginTop: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 20,
+    },
+    estadoPillText: { fontSize: 14, fontWeight: "700" },
+    statsRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      backgroundColor: colors.background,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 20,
+    },
+    statBox: { alignItems: "center" },
+    statNum: { fontSize: 22, fontWeight: "800", color: colors.text },
+    statLbl: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
+    seccion: { marginBottom: 16 },
+    seccionTitulo: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+      marginBottom: 6,
+    },
+    seccionTexto: { fontSize: 14, color: colors.textSecondary, lineHeight: 21 },
+    seccionSub: { fontSize: 13, color: colors.textMuted, marginTop: 3 },
+    infoEstado: {
+      borderWidth: 1.5,
+      borderRadius: 12,
+      padding: 14,
+      marginTop: 8,
+      marginBottom: 8,
+    },
+    infoEstadoText: { fontSize: 14, lineHeight: 21, fontWeight: "500" },
+    btnPrimario: {
+      backgroundColor: colors.primaryStrong,
+      borderRadius: 16,
+      paddingVertical: 16,
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    btnPrimarioText: { color: "#fff", fontSize: 16, fontWeight: "800" },
+    uploadZone: {
+      borderWidth: 2,
+      borderColor: colors.border,
+      borderStyle: "dashed",
+      borderRadius: 14,
+      padding: 24,
+      alignItems: "center",
+      marginBottom: 16,
+      backgroundColor: colors.background,
+    },
+    uploadIcon: { fontSize: 32, marginBottom: 8 },
+    uploadText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    uploadSub: { fontSize: 12, color: colors.textMuted, marginTop: 4 },
+    avisoBox: {
+      backgroundColor: colors.primarySoft,
+      borderRadius: 12,
+      padding: 14,
+      marginBottom: 20,
+      borderLeftWidth: 4,
+      borderLeftColor: colors.primary,
+    },
+    avisoText: { fontSize: 13, color: colors.primary, lineHeight: 19 },
+    campoGroup: { marginBottom: 16 },
+    campoLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+      marginBottom: 6,
+    },
+    campoInput: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 14,
+      color: colors.text,
+    },
+    campoTextarea: { minHeight: 80, textAlignVertical: "top" },
+    campoError: {
+      borderColor: colors.error,
+      backgroundColor: colors.errorSoft,
+    },
+    errorText: { color: colors.error, fontSize: 12, marginTop: 4 },
+    ejeSelector: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    ejeOpcion: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      width: "47%",
+    },
+    ejeOpcionText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+  });

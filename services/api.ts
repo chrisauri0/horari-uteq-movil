@@ -5,20 +5,14 @@ import axios, {
   InternalAxiosRequestConfig,
 } from "axios";
 
+// En Expo solo las variables EXPO_PUBLIC_* llegan al bundle (process.env.API_BASE_URL siempre era undefined).
 const API_BASE_URL =
-  process.env.API_BASE_URL || "https://horarios-backend-58w8.onrender.com";
-const API_LOCAL_URL = "https://horarios-backend-58w8.onrender.com"; // Cambia esto si tu backend local tiene otro puerto
+  process.env.EXPO_PUBLIC_API_BASE_URL ||
+  "https://horarios-backend-58w8.onrender.com";
 
 // Crear instancia de axios
 const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
-
-const api2: AxiosInstance = axios.create({
-  baseURL: API_LOCAL_URL,
   headers: {
     "Content-Type": "application/json",
   },
@@ -61,6 +55,9 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+// Alias por compatibilidad: antes api2 no mandaba el token y /psicologos (protegido) fallaba con 401.
+const api2 = api;
 
 export default api;
 export { api2, API_BASE_URL };
