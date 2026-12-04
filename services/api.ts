@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { emitSessionExpired } from "./session";
 import axios, {
   AxiosError,
   AxiosInstance,
@@ -46,11 +47,11 @@ api.interceptors.response.use(
         await AsyncStorage.removeItem("access_token");
         await AsyncStorage.removeItem("user");
         await AsyncStorage.removeItem("psicologos");
-        // Opcional: redirigir al login si es necesario
-        // Esto se puede manejar mejor con un contexto de autenticación
       } catch (storageError) {
         console.error("Error clearing storage:", storageError);
       }
+      // El layout raíz escucha esto y manda al login.
+      emitSessionExpired();
     }
     return Promise.reject(error);
   },

@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 type Item = {
   title: string;
   subtitle: string;
-  icon: "star.circle.fill" | "doc.text.fill";
+  icon: "star.circle.fill" | "doc.text.fill" | "person.crop.circle.fill";
   href: Href;
 };
 
@@ -29,6 +29,12 @@ const ITEMS: Item[] = [
     subtitle: "Sube tus justificantes y consulta su estado.",
     icon: "doc.text.fill",
     href: "/justificantes" as Href,
+  },
+  {
+    title: "Perfil",
+    subtitle: "Tu cuenta, caché y cerrar sesión.",
+    icon: "person.crop.circle.fill",
+    href: "/perfil" as Href,
   },
 ];
 

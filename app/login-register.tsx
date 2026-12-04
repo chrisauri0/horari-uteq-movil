@@ -2,7 +2,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
-import api, { api2 } from "@/services/api";
+import api from "@/services/api";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Google from "expo-auth-session/providers/google";
@@ -113,53 +113,10 @@ export default function LoginScreen() {
       }
 
       Alert.alert("Bienvenido", res.data.user.full_name);
-      router.push("/");
+      router.replace("/");
     } catch (err) {
       console.log("Error en login:", err);
       Alert.alert("Error", "No se pudo iniciar sesión.");
-    }
-  };
-
-  const bypass = async () => {
-    // Usuario de prueba local para entrar sin Google
-    const localUser = {
-      id: "bypass-local",
-      email: "local@uteq.edu.mx",
-      full_name: "Usuario Bypass",
-      fullName: "Usuario Bypass",
-      name: "Usuario Bypass",
-    };
-
-    console.log("[BYPASS] Iniciando bypass local...");
-    await AsyncStorage.setItem("user", JSON.stringify(localUser));
-
-    // Navega primero para no depender de red local
-    router.replace("/");
-
-    // Precarga en background sin bloquear navegación
-    try {
-      const schedulesRes = await api.get("/scheduler");
-      const rawSchedules = schedulesRes.data;
-      await AsyncStorage.setItem(
-        "horarios",
-        JSON.stringify(
-          Array.isArray(rawSchedules) ? rawSchedules : (rawSchedules?.schedules ?? []),
-        ),
-      );
-      console.log("[BYPASS] Horarios precargados");
-    } catch (err) {
-      console.log("[BYPASS] Error fetching schedules:", err);
-    }
-
-    try {
-      const psicologosRes = await api2.get("/psicologos");
-      const psicologosData = Array.isArray(psicologosRes.data)
-        ? psicologosRes.data
-        : (psicologosRes.data?.psicologos ?? []);
-      await AsyncStorage.setItem("psicologos", JSON.stringify(psicologosData));
-      console.log("[BYPASS] Psicologos precargados");
-    } catch (err) {
-      console.log("[BYPASS] Error fetching psicologos:", err);
     }
   };
 

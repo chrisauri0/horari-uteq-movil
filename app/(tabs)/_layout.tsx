@@ -13,7 +13,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   // "Más" se ve activa también dentro de TDIS y Justificantes.
-  const moreActive = ["/mas", "/tedis", "/justificantes"].includes(pathname);
+  const moreActive = ["/mas", "/tedis", "/justificantes", "/perfil"].includes(pathname);
   const bottom = Math.max(insets.bottom, Platform.OS === "android" ? 8 : 4);
 
   return (
@@ -94,6 +94,7 @@ export default function TabLayout() {
       {/* Pantallas accesibles desde "Más": no ocupan lugar en la barra. */}
       <Tabs.Screen name="tedis" options={{ href: null }} />
       <Tabs.Screen name="justificantes" options={{ href: null }} />
+      <Tabs.Screen name="perfil" options={{ href: null }} />
     </Tabs>
   );
 }

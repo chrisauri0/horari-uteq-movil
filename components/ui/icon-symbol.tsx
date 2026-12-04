@@ -31,6 +31,11 @@ const MAPPING = {
   "arrow.up": "arrow-upward",
   "arrow.down": "arrow-downward",
   eye: "visibility",
+  magnifyingglass: "search",
+  "ellipsis.circle.fill": "more-horiz",
+  "person.crop.circle.fill": "account-circle",
+  "rectangle.portrait.and.arrow.right": "logout",
+  "trash.fill": "delete-outline",
 } as IconMapping;
 
 /**
